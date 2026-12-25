@@ -41,7 +41,11 @@ for(const {file,language,width,height}of cases){const context=await browser.newC
 page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});page.on('request',r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
 try{await page.goto(pathToFileURL(path.resolve(file)).href);await page.locator('#helpButton').waitFor();
 await page.waitForFunction(()=>/^\d+\.\d+\.\d+$/.test(document.querySelector('#buildVersion').textContent));
-assert.equal(await page.locator('#versionBadge').textContent(),'v'+releaseVersion,label+': release version in header');
+const expectedVersion = require('../app.config.json').version;
+  assert.equal(await page.locator('header #versionBadge, header .version-badge, .app-header .version').count(), 0);
+  const appFooter = page.locator('[data-bk-footer]');
+  assert.ok((await appFooter.textContent()).includes('v' + expectedVersion));
+  assert.equal(await page.locator('[data-bk-about] [data-bk-info]').getAttribute('data-version'), expectedVersion);
 assert.equal(await page.locator('#buildVersion').textContent(),releaseVersion,label+': release version in Help');
 if(await page.locator('html').getAttribute('lang')!==language)await page.locator('#languageButton').click();
 const intro=page.locator('.page-intro'),badge=intro.locator('.local-badge');
@@ -51,20 +55,20 @@ await bounds(intro.locator('p'),width,height,label,false);
 assert.equal((await badge.locator('[data-i18n="localBadge"]').textContent()).trim(),language==='ja'?'完全ローカル処理':'Fully local processing');
 const resume=page.getByRole('button',{name:language==='ja'?'保存した作業を開く（.pvm）':'Open saved work (.pvm)',exact:true});
 assert.ok((await resume.boundingBox()).height>=44,label+': saved work button has a touch target');
-assert.equal(await badge.isVisible(),width>cfg.bp,label+': local processing badge visibility');
+assert.equal(await badge.isVisible(),width>820,label+': local processing badge visibility');
 if(await badge.isVisible()){
   await bounds(badge,width,height,label);
   const [description,mark,drop]=await Promise.all([intro.locator('p').boundingBox(),badge.boundingBox(),page.locator('#dropZone').boundingBox()]);
   assert.ok(description.x+description.width<=mark.x&&Math.abs(description.y+description.height/2-mark.y-mark.height/2)<2,label+': badge beside description');
   assert.ok(mark.y+mark.height<=drop.y&&Math.abs(mark.x+mark.width-drop.x-drop.width)<=3,label+': badge above right edge of drop zone');
 }
-assert.equal(await page.locator('main > footer.footer').isVisible(),width>cfg.bp,label+': informational footer');
+assert.equal(await page.locator('main > footer.footer').isVisible(),page.viewportSize().width > 820,label+': informational footer');
 
 if(cfg.nav&&file!==cfg.slug+'.html')assert.equal(await page.locator(cfg.nav).isVisible(),false,label+': navigation starts after opening a deck');
-for(const w of [cfg.bp+1,cfg.bp,width]){await page.setViewportSize({width:w,height});assert.equal(await page.locator('main > footer.footer').isVisible(),w>cfg.bp,label+': footer resize');assert.equal(await badge.isVisible(),w>cfg.bp,label+': badge resize');}
+for(const w of [821,820,cfg.bp+1,cfg.bp,width]){await page.setViewportSize({width:w,height});assert.equal(await page.locator('main > footer.footer').isVisible(),page.viewportSize().width > 820,label+': footer resize');assert.equal(await badge.isVisible(),w>820,label+': badge resize');}
 await page.evaluate(()=>scrollTo({left:0,top:0,behavior:'instant'}));await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
 assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),label+': page width');
-await page.locator('#helpButton').click();const body=page.locator('#helpDialog .help-body'),scroll=page.locator('#helpDialog .help-body');const final=page.locator('#helpDialog #buildVersion');assert.equal(await page.locator('#buildVersion').count(),1);assert.equal(await page.locator('main #buildVersion').count(),0);assert.match(await page.locator('#builtAt').textContent(),/^\d{4}-/);await scroll.evaluate(e=>{e.scrollTop=e.scrollHeight;});const last=await body.locator('.help-build').evaluate(el=>{const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let node,last;while(node=walker.nextNode())if(node.textContent.trim())last=node;const range=document.createRange();range.setStart(last,last.textContent.trimEnd().length-1);range.setEnd(last,last.textContent.trimEnd().length);const r=range.getBoundingClientRect();let top=0,bottom=innerHeight;for(let p=el.parentElement;p;p=p.parentElement)if(/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowY)){const b=p.getBoundingClientRect();top=Math.max(top,b.top);bottom=Math.min(bottom,b.bottom);}return{top:r.top,bottom:r.bottom,clipTop:top,clipBottom:bottom};});assert.ok(last.top>=last.clipTop-1&&last.bottom<=last.clipBottom+1,label+': Help end '+JSON.stringify(last));assert.ok(await body.evaluate(e=>e.scrollWidth<=e.clientWidth+1),label+': Help width');await bounds(page.locator('#helpDialog .help-head'),width,height,label);await bounds(page.locator('#helpDialog .help-head h2'),width,height,label);await bounds(page.locator('#closeHelpButton'),width,height,label);
+await page.locator('#helpButton').click();const body=page.locator('#helpDialog .help-body'),scroll=page.locator('#helpDialog .help-body');const final=page.locator('#helpDialog #buildVersion');await body.locator('[data-bk-about] > summary').click();assert.equal(await page.locator('#buildVersion').count(),1);assert.equal(await page.locator('main #buildVersion').count(),0);assert.match(await page.locator('#builtAt').textContent(),/^\d{4}-/);await scroll.evaluate(e=>{e.scrollTop=e.scrollHeight;});await body.locator('[data-bk-copy]').scrollIntoViewIfNeeded();const last=await body.locator('[data-bk-about] [data-bk-copy] [data-bk-'+language+']').evaluate(el=>{const walker=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let node,last;while(node=walker.nextNode())if(node.textContent.trim())last=node;const range=document.createRange();range.setStart(last,last.textContent.trimEnd().length-1);range.setEnd(last,last.textContent.trimEnd().length);const r=range.getBoundingClientRect();let top=0,bottom=innerHeight;for(let p=el.parentElement;p;p=p.parentElement)if(/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowY)){const b=p.getBoundingClientRect();top=Math.max(top,b.top);bottom=Math.min(bottom,b.bottom);}return{top:r.top,bottom:r.bottom,clipTop:top,clipBottom:bottom};});assert.ok(last.top>=last.clipTop-1&&last.bottom<=last.clipBottom+1,label+': Help end '+JSON.stringify(last));assert.ok(await body.evaluate(e=>e.scrollWidth<=e.clientWidth+1),label+': Help width');await bounds(page.locator('#helpDialog .help-head'),width,height,label);await bounds(page.locator('#helpDialog .help-head h2'),width,height,label);await bounds(page.locator('#closeHelpButton'),width,height,label);
 await checkHelpGuide(page,language);
 await body.evaluate(el=>{el.scrollTop=0;});
 if(file==='dist/index.html'&&[1360,320].includes(width)){await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));await page.screenshot({path:path.join(evidence,`${language}-${width}.png`)});}

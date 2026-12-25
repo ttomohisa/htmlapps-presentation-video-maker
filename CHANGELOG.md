@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Place the version and app license in the desktop footer. Make version details, source and the license available offline in Help on phones and desktops.
+- Add a version-only copy action with a manual fallback when clipboard access is denied.
+
 ## [2.1.0] - 2026-11-27
 
 - Open a PowerPoint, prepare narration from its speaker notes, then create and save the MP4 in three steps. On supported phones and computers, new decks default to Kokoro narration.

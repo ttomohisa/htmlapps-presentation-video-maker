@@ -1,0 +1,119 @@
+{
+  "license": "GNU GPL v3",
+  "licenseHeading": "GNU GENERAL PUBLIC LICENSE",
+  "copyright": "",
+  "repository": "",
+  "includeNotices": true,
+  "bundled": [
+    {
+      "name": "@aiden0z/pptx-renderer 1.2.4 / Kokoro-LICENSE.txt",
+      "file": "licenses/bundled/-aiden0z-pptx-renderer-LICENSE.txt",
+      "sha256": "283ea6cc2997a1a70da0049e09adf9317bb60ca1b51279b65196b83a69e1996b"
+    },
+    {
+      "name": "html2canvas 1.4.1",
+      "file": "licenses/bundled/html2canvas-LICENSE.txt",
+      "sha256": "86200ce4e92d9a22c41c8647a55f7a5fddff304ff89b4d36ecc699ed8c123d2c"
+    },
+    {
+      "name": "BUILDER_THIRD_PARTY_NOTICES.md",
+      "file": "licenses/bundled/BUILDER_THIRD_PARTY_NOTICES.md",
+      "sha256": "90f1635b6756c7df0cb235495ce3ebb51785a96e01b735523d025be1fb68b20c"
+    },
+    {
+      "name": "NOTICE.md",
+      "file": "licenses/bundled/NOTICE.md",
+      "sha256": "e998c3e02fee24a8379a4406cf37b0e9408d824ca66c7870146a3ef4cc6c56cf"
+    },
+    {
+      "name": "ORT-LICENSE.txt",
+      "file": "licenses/bundled/ORT-LICENSE.txt",
+      "sha256": "e9861036987ef519430f50a43532184b9fa0889cb6b3a0102acf7651181e8575"
+    },
+    {
+      "name": "ORT-ThirdPartyNotices.txt",
+      "file": "licenses/bundled/ORT-ThirdPartyNotices.txt",
+      "sha256": "ba2d6b165b829e0b9c4db7675a129a7b725318a2b66f4561cece2ab16b744ad5"
+    },
+    {
+      "name": "ephone-COPYING",
+      "file": "licenses/bundled/ephone-COPYING",
+      "sha256": "c3bc1fd94148c28485e8bab1d5a28edbc8e3870f2bd9be7127c68c8b7a0ea5df"
+    },
+    {
+      "name": "NOTICES.txt",
+      "file": "licenses/bundled/NOTICES.txt",
+      "sha256": "b3c639dd1442406435f31dc395ca8ca8c197dc823cd9b94b4349a508b71b3068"
+    },
+    {
+      "name": "Builder-MIT.txt",
+      "file": "licenses/bundled/ffmpeg-v1.6.0-Builder-MIT.txt",
+      "sha256": "6aae9298146211ae3215c6b240b1b07b093dd28e31b5f5e4a6cbb1ee81e60e68"
+    },
+    {
+      "name": "Emscripten-LICENSE",
+      "file": "licenses/bundled/ffmpeg-v1.6.0-Emscripten-LICENSE",
+      "sha256": "ade0cde45d85897f0264b37e651256428b77b45ef0363d5b97be8fecb4b6805a"
+    },
+    {
+      "name": "Emscripten-compiler-rt-LICENSE.txt",
+      "file": "licenses/bundled/ffmpeg-v1.6.0-Emscripten-compiler-rt-LICENSE.txt",
+      "sha256": "84da0b2632d45749f68ac28bdb29a1ee1af85d9d0e9d94a0ffbc867f6bc0f0c4"
+    },
+    {
+      "name": "Emscripten-musl-COPYRIGHT",
+      "file": "licenses/bundled/ffmpeg-v1.6.0-Emscripten-musl-COPYRIGHT",
+      "sha256": "0bde53fa8463607dabc042781006df1f3dc8e0f738ccef65e66619559aec6c97"
+    },
+    {
+      "name": "FFmpeg-COPYING.GPLv2",
+      "file": "licenses/bundled/ffmpeg-v1.6.0-FFmpeg-COPYING.GPLv2",
+      "sha256": "1be990a929b50ca91d815cea1cd3cebb5c49e86076ade82b1103f2b9cd71a3af"
+    },
+    {
+      "name": "FFmpeg-LICENSE.md",
+      "file": "licenses/bundled/ffmpeg-v1.6.0-FFmpeg-LICENSE.md",
+      "sha256": "e708b271eead3b09dc67076baf05ce30a8856f48ba5065cc8cdeafe97b41b21e"
+    },
+    {
+      "name": "Opus-COPYING",
+      "file": "licenses/bundled/ffmpeg-v1.6.0-Opus-COPYING",
+      "sha256": "1cff0ac6c1aa5ce584d59a460fbc1a87b4e9f6f61ea894364f4cbe48fe1d9f0e"
+    },
+    {
+      "name": "libvpx-LICENSE",
+      "file": "licenses/bundled/ffmpeg-v1.6.0-libvpx-LICENSE",
+      "sha256": "85e2fa007a077620e0eedbd57144d3af008e0805dac596a3509146fcfedf27e2"
+    },
+    {
+      "name": "libvpx-PATENTS",
+      "file": "licenses/bundled/ffmpeg-v1.6.0-libvpx-PATENTS",
+      "sha256": "a4f7fabf7710d73826fdb236d2df41a60b765dbc3a286f0793458b8ce1d9ea56"
+    },
+    {
+      "name": "x264-COPYING",
+      "file": "licenses/bundled/ffmpeg-v1.6.0-x264-COPYING",
+      "sha256": "9c613d3aedc4f0c47693d2b0a679cb421fd65cfc7f36ff14c452523954c4e123"
+    },
+    {
+      "name": "FFmpeg WASM Builder v1.6.0 · THIRD_PARTY_NOTICES.md",
+      "file": "licenses/bundled/ffmpeg-v1.6.0-THIRD_PARTY_NOTICES.md",
+      "sha256": "2166ba4b0c1db730ad1f18d4927a6c144f9b048413ce1804d34a178bce81dce5"
+    }
+  ],
+  "sources": [
+    {
+      "component": "@aiden0z/pptx-renderer 1.2.4",
+      "sha256": "ce3ed6237030f52f9bab8e04f875434839fcd32ae656e3578f6e56cfcbd2b8c5"
+    },
+    {
+      "component": "html2canvas 1.4.1",
+      "sha256": "542536a762933dadf7605b275ae096a31734ab3cf488069b7d75523c309f5b12"
+    },
+    {
+      "component": "FFmpeg WASM Builder v1.6.0",
+      "sha256": "6476a99d192cc68fce983a8e052f2a1705c45a9e9caa30f9990bdcf2f0df2a6d",
+      "url": "https://github.com/ttomohisa/htmlapps-ffmpeg-wasm-builder/releases/download/v1.6.0/ffmpeg-wasm-video-compressor-v1.6.0.zip"
+    }
+  ]
+}

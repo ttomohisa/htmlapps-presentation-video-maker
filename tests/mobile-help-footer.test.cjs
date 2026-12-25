@@ -1,5 +1,25 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const html=fs.readFileSync('src/index.template.html','utf8');
 test('phone informational footer only',()=>assert.ok(html.includes('@media (max-width: 600px) { main > footer.footer { display: none; } }')));
-test('build version belongs to final Help metadata',()=>{assert.match(html, /class="help-build"/);assert.equal((html.match(/id="buildVersion"/g)||[]).length,1);const start=html.lastIndexOf('<dialog',html.indexOf('id="helpDialog"'));const end=html.indexOf('</dialog>',start);assert.ok(html.indexOf('id="buildVersion"')>start&&html.indexOf('id="buildVersion"')<end);});
-test('all metadata IDs occur once in final Help child',()=>{const start=html.lastIndexOf('<dialog',html.indexOf('id="helpDialog"'));const end=html.indexOf('</dialog>',start);const help=html.slice(start,end);for(const id of ["buildVersion", "builtAt", "dependencyCount"]){assert.equal(html.split('id="'+id+'"').length-1,1);assert.ok(help.includes('id="'+id+'"'));}assert.match(help,/<p class="help-build">[\s\S]*<\/p>\s*<\/div>\s*(?:<\/div>\s*)?$/);});
+test('the footer and end of Help share the build version and the app license', () => {
+  const appRoot = require('node:path').resolve(__dirname, '..');
+  const readApp = file => fs.readFileSync(require('node:path').join(appRoot, file), 'utf8');
+  const version = JSON.parse(readApp('app.config.json').replace(/^\uFEFF/, '')).version;
+  const license = JSON.parse(readApp('src/app-info.json').replace(/^\uFEFF/, '')).license;
+  const source = html;
+  const footer = source.match(/<footer\b[^>]*data-bk-footer[\s\S]*?<\/footer>/)[0];
+  const help = source.match(/<dialog\b[^>]*data-bk-panel="help"[\s\S]*?<\/dialog>/)[0];
+  const compiled = !source.includes('<!--BK:VERSION-->');
+  const expected = compiled ? version : '<!--BK:VERSION-->';
+  assert.equal((source.match(/<details [^>]*data-bk-about\b/g) || []).length, 1);
+  assert.doesNotMatch(source, /id="(?:versionBadge|helpVersion)"/);
+  assert.match(source, /@media\(max-width:820px\)\{\[data-bk-footer\]\{display:none!important\}\}/);
+  assert.ok(footer.includes('v' + expected));
+  assert.ok(footer.includes(compiled ? license : '<!--BK:LICENSE-->'));
+  assert.ok(help.includes('data-version="' + expected + '"'));
+  assert.ok(help.includes('>' + expected + '</dd>'));
+  assert.equal((help.match(/data-built="/g) || []).length, 1);
+  assert.match(help, /data-bk-license\b[\s\S]*data-bk-copy\b/);
+  assert.match(help, /<\/details>\s*(?:<!--[^>]*-->\s*)?(?:<\/div>\s*)*(?:<!--[^>]*-->\s*)?<\/dialog>$/);
+  assert.equal((help.match(/id="dependencyCount"/g) || []).length, 1);
+});
