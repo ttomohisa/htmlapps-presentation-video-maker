@@ -9,9 +9,13 @@ const removed = [
   "ヘルプ内をスクロールして最後まで読めます。開いている間は背景ページがスクロールしません。",
   "Scroll inside Help to read to the end. The background page does not scroll while Help is open. "
 ];
-for (const file of ["src/index.template.html", "presentation-video-maker.html"]) {
+const template = path.join(root, 'src/index.template.html');
+const htmlPath = path.resolve(process.env.PVM_TEST_HTML || template);
+const files = [htmlPath];
+if (htmlPath === template) files.push(path.join(root, 'presentation-video-maker.html'));
+for (const file of files) {
   test(`${file}: user help omits implementation commentary`, () => {
-    const html = fs.readFileSync(path.join(root, file), 'utf8');
+    const html = fs.readFileSync(file, 'utf8');
     for (const text of removed) assert.ok(!html.includes(text), `Remove implementation copy from ${file}`);
   });
 }

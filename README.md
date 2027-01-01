@@ -226,7 +226,9 @@ Bug reports and feature proposals are welcome through GitHub Issues. See [CONTRI
 
 ### Application regression checks
 
-Run `node --test tests/*.test.cjs` with Node.js 20 or later. The canonical `scripts/check-repository.ps1` check checks the text and audio engines and runs the workflow, subtitle, language, Help layout and video regressions against both the source and the generated readable HTML. The build verifies that the self-extracting payload restores the same readable bytes. `PVM_TEST_HTML` selects another readable HTML for a focused artifact check. These dependency-free tests cover actual source functions and event handlers using DOM/media doubles, plus static Help-layout guards; they do not replace native desktop/mobile wheel, focus, viewport, or real-media testing.
+Run `node --test tests/*.test.cjs` with Node.js 20 or later. The standard `scripts/check-repository.ps1` check discovers every `tests/*.test.cjs` file. It runs the full suite on the source and repeats the HTML tests, including Help copy and footer visibility, on the readable build. The build verifies that the self-extracting payload restores those same bytes. Use `PVM_TEST_HTML` to select a different readable HTML file.
+
+Pull request validation and the main Pages build both run this check. The PR preview workflow also runs `scripts/mobile-layout.browser.cjs` in Chromium at several viewport widths. See [Offline verification](VERIFY_OFFLINE.md) for device and media checks.
 
 ## License
 
@@ -236,4 +238,4 @@ Licensed under the [GNU General Public License v3.0](LICENSE).
 
 ## Version and licensing
 
-In Help, open **About this app** for the version, UTC build time, full app license and source address. This works even in a saved HTML file with no connection. **Copy version info** copies only public build details. Input and filenames stay out of the clipboard. Review the separate credits and licenses for bundled software or assets.
+At 820 CSS pixels and below, the local-processing badge and informational footer are hidden. In Help, open **About this app** for the version, UTC build time, full app license and source address. This works even in a saved HTML file with no connection. **Copy version info** copies only public build details. Input and filenames stay out of the clipboard. Review the separate credits and licenses for bundled software or assets.

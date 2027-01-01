@@ -298,7 +298,6 @@
       .capture-guide { grid-template-columns:1fr; }
       .capture-metrics { grid-template-columns:1fr 1fr 1fr; }
     }
-    @media (max-width: 600px) { main > footer.footer { display: none; } }
     @media (max-width: 600px) {
       body { padding-bottom:calc(var(--mobile-bottom-height) + env(safe-area-inset-bottom)); }
       .main { padding-top:14px; padding-bottom:24px; }
@@ -307,7 +306,6 @@
       .header-actions { gap:6px; flex:0 0 auto; }
       .language-button { font-size:11px; }
       .brand-meta { display:none; }
-      .local-badge { display:none; }
       .panel-head { padding:14px; }
       .panel-body { padding:14px; }
       .drop-zone { min-height:165px; padding:20px 14px; }
@@ -757,10 +755,11 @@
     [data-bk-about] [data-bk-select]{box-sizing:border-box;width:100%;font-size:14px;line-height:1.5;resize:vertical;padding:8px}
     [data-bk-about] [hidden],[data-bk-footer] [hidden]{display:none!important}
     [data-bk-about] :focus-visible,[data-bk-footer] a:focus-visible{outline:2px solid var(--bk-accent);outline-offset:-2px}
-    @media(max-width:820px){[data-bk-footer]{display:none!important}}
+    @media (max-width: 820px) {
+      [data-bk-footer], .local-badge { display:none; }
+    }
     [data-bk-panel="help"] .dialog-body,[data-bk-panel="help"] .help-body{flex:1 1 auto;min-height:0;overscroll-behavior:contain}
     [data-bk-panel="help"] [data-bk-about] pre{tab-size:2}
-    @media(max-width:820px){.local-badge,.local-processing-badge,.app-overview .privacy-chip,#localBadge,[data-i18n=localBadge]{display:none!important}}
   </style>
 </head>
 <body>

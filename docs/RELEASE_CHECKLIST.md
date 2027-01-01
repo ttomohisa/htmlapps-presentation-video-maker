@@ -24,7 +24,8 @@ Use this checklist for every Presentation Video Maker release. Version-specific 
 - Test Japanese and English desktop UI.
 - Open Help on a scrollable desktop page and at a narrow, short viewport such as 393 × 252 px, in both languages. Scroll to the final paragraph; confirm the header and Close button remain reachable.
 - Wheel at the Help body edge and outside the dialog; the background page must stay still. Close by button, Escape, and backdrop, checking normal page scrolling and opener focus after each route. Repeat opening and forward/reverse keyboard navigation. A resized viewport is not a physical-device or software-keyboard test.
-- Above 600 px, confirm the shield appears beside the introduction before opening a file. Open a PowerPoint or saved project and revisit the import step to confirm the badge stays hidden. At 600 px and below, it should also be hidden before import.
+- At 821 px and above, confirm the shield appears beside the introduction before import and the informational footer is visible. At 820 px and below, confirm both are hidden and Help still shows the version and license. After opening a deck or project, return to the import step and check the badge stays hidden at all widths.
+- At 600 px and below, check that the drag-and-drop prompt is hidden and the file picker remains usable.
 - Test at least 390 px and 360 px widths with no horizontal page overflow.
 - Confirm the PPTX drop area closes after a successful load.
 - Switch between Open file, Narration and Video. On a narrow screen, expand the slide list and choose a slide to edit.

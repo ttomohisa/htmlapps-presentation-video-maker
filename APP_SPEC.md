@@ -329,7 +329,7 @@ The application repository is distributed under GPL-3.0 in v1.3.0. See `THIRD_PA
 
 Help uses a viewport-bounded native dialog with one scrollable body and a fixed header. Closing it restores ordinary page scrolling and preserves the page position. The final build metadata remains readable in both languages at narrow, short viewport sizes.
 
-On the initial import screen, a single sentence describes the PowerPoint-to-narrated-MP4 workflow. Above 600 px, the green shield and local-processing label sit to its right, above the file drop zone, as in Video Contact Sheet. Opening a PowerPoint or a saved project hides the introduction and badge, including when returning to the import step. The informational footer appears above 600 px. At 600 px and below, the badge and footer are hidden while navigation and controls remain available.
+On the initial import screen, a single sentence describes the PowerPoint-to-narrated-MP4 workflow. Above 820 CSS pixels, the green shield and local-processing label sit to its right, above the file drop zone. The informational footer is also visible. Opening a PowerPoint or a saved project hides the introduction and badge, including when returning to the import step. At 820 CSS pixels and below, hide the badge and footer while keeping navigation, controls and the version and license in Help available. The compact layout at 600 CSS pixels and below also hides the drag-and-drop prompt and keeps the file picker visible.
 
 ### Shared navigation
 
