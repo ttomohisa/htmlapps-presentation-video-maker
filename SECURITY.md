@@ -36,6 +36,7 @@ No runtime CDN, analytics, telemetry, external font, cloud TTS API, AI API, or c
 ## File and renderer lifecycle
 
 - Maximum PPTX size: 150 MB.
+- The metadata parser checks each stored or deflated entry against a 32 MiB limit and a 256 MiB cumulative read budget. It stops decoding when the output would exceed the declared length. A size mismatch or limit violation aborts import before replacing the current deck.
 - Maximum local narration/BGM audio file size: 100 MB each.
 - Replacing the presentation invalidates stale parsing/rendering work.
 - Presentation/narration/video/project content is not stored automatically in LocalStorage or IndexedDB. Explicit `.pvm` files are saved only where the user chooses through the browser download flow.

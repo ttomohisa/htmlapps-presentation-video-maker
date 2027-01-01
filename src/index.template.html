@@ -1671,14 +1671,57 @@
       }
 
       // Lightweight OOXML reader retained for scene metadata, speaker notes, and compatibility hints.
+      // Match the pinned renderer's uncompressed byte limits for the metadata we actually read.
+      const ZIP_ENTRY_LIMIT=32*1024*1024, ZIP_TOTAL_LIMIT=256*1024*1024;
       class LocalZip {
-        constructor(buffer){ this.buffer=buffer; this.bytes=new Uint8Array(buffer); this.view=new DataView(buffer); this.entries=this.readDirectory(); }
+        constructor(buffer){
+          this.bytes=new Uint8Array(buffer);
+          this.view=new DataView(buffer);
+          this.entries=this.readDirectory();
+          this.remainingBytes=ZIP_TOTAL_LIMIT;
+        }
         u16(offset){ return this.view.getUint16(offset,true); }
         u32(offset){ return this.view.getUint32(offset,true); }
         findEocd(){ const min=Math.max(0,this.bytes.length-22-65535); for(let i=this.bytes.length-22;i>=min;i-=1){ if(this.u32(i)===0x06054b50) return i; } throw new Error('ZIP_END_NOT_FOUND'); }
         readDirectory(){ const eocd=this.findEocd(); const count=this.u16(eocd+10); const offset=this.u32(eocd+16); const entries=new Map(); let cursor=offset; for(let i=0;i<count;i+=1){ if(this.u32(cursor)!==0x02014b50) throw new Error('ZIP_DIRECTORY_INVALID'); const method=this.u16(cursor+10); const compressedSize=this.u32(cursor+20); const uncompressedSize=this.u32(cursor+24); const nameLength=this.u16(cursor+28); const extraLength=this.u16(cursor+30); const commentLength=this.u16(cursor+32); const localOffset=this.u32(cursor+42); const name=new TextDecoder().decode(this.bytes.subarray(cursor+46,cursor+46+nameLength)); entries.set(name,{name,method,compressedSize,uncompressedSize,localOffset}); cursor += 46+nameLength+extraLength+commentLength; } return entries; }
         names(){ return Array.from(this.entries.keys()); }
-        async read(name){ const entry=this.entries.get(name); if(!entry) return null; const o=entry.localOffset; if(this.u32(o)!==0x04034b50) throw new Error('ZIP_LOCAL_INVALID'); const nameLength=this.u16(o+26), extraLength=this.u16(o+28); const start=o+30+nameLength+extraLength; const packed=this.bytes.slice(start,start+entry.compressedSize); if(entry.method===0) return packed; if(entry.method===8){ if(typeof DecompressionStream!=='function') throw new Error('DECOMPRESSION_UNAVAILABLE'); let stream; try { stream=new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate-raw')); } catch { throw new Error('DEFLATE_RAW_UNAVAILABLE'); } return new Uint8Array(await new Response(stream).arrayBuffer()); } throw new Error(`ZIP_METHOD_${entry.method}`); }
+        async read(name){
+          const entry=this.entries.get(name);
+          if(!entry) return null;
+          const {localOffset:o,method,compressedSize,uncompressedSize}=entry;
+          if(uncompressedSize>ZIP_ENTRY_LIMIT||uncompressedSize>this.remainingBytes) throw new Error('ZIP_SIZE_LIMIT');
+          if(this.u32(o)!==0x04034b50) throw new Error('ZIP_LOCAL_INVALID');
+          const start=o+30+this.u16(o+26)+this.u16(o+28);
+          if(start+compressedSize>this.bytes.length) throw new Error('ZIP_LOCAL_INVALID');
+          const packed=this.bytes.subarray(start,start+compressedSize);
+          // Reserve the full read before awaiting any chunks, including repeated references.
+          this.remainingBytes-=uncompressedSize;
+          if(method===0){
+            if(packed.byteLength!==uncompressedSize) throw new Error('ZIP_SIZE_MISMATCH');
+            return packed;
+          }
+          if(method!==8) throw new Error(`ZIP_METHOD_${method}`);
+          if(typeof DecompressionStream!=='function') throw new Error('DECOMPRESSION_UNAVAILABLE');
+          const stream=new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+          const reader=stream.getReader(), data=new Uint8Array(uncompressedSize);
+          let written=0;
+          try {
+            while(true){
+              const {value,done}=await reader.read();
+              if(done) break;
+              if(value.byteLength>data.byteLength-written){
+                await reader.cancel();
+                throw new Error('ZIP_SIZE_MISMATCH');
+              }
+              data.set(value,written);
+              written+=value.byteLength;
+            }
+          } finally {
+            reader.releaseLock();
+          }
+          if(written!==uncompressedSize) throw new Error('ZIP_SIZE_MISMATCH');
+          return data;
+        }
         async text(name){ const data=await this.read(name); return data ? new TextDecoder('utf-8').decode(data) : null; }
       }
       function parseXml(text){ const doc=new DOMParser().parseFromString(text,'application/xml'); if(doc.getElementsByTagName('parsererror').length) throw new Error('XML_PARSE_ERROR'); return doc; }

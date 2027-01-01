@@ -66,6 +66,8 @@ Presentation content is not persisted automatically in LocalStorage or IndexedDB
 
 The browser-native ZIP/XML parser remains responsible for scene metadata, speaker-note extraction, and compatibility hints. It uses `DataView`, `DecompressionStream('deflate-raw')`, and `DOMParser`.
 
+Metadata reads are limited to 32 MiB per entry and 256 MiB in total per import, including repeated reads. Check the declared size before decoding and stop as soon as the output would exceed it. Reject truncated or mismatched entries. A failed metadata read leaves the current deck and its audio intact.
+
 Primary renderer:
 
 ```text
