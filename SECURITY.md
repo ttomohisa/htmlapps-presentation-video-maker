@@ -17,7 +17,7 @@ Narration can come from four local sources:
 
 `AudioContext` is used for local signal measurement, decoding, BGM mixing, and video audio composition. MediaStreams, Files, and Blobs are not transmitted to a server.
 
-Video export remains local. On the v1.3 accelerated path, encoded H.264/AAC chunks and the generated MP4 are kept in browser memory while narration audio is decoded per scene; there is no real-time intermediate WebM and FFmpeg WASM is not started. The MP4 container is written by the app’s built-in ISO BMFF muxer. If WebCodecs H.264/AAC is unavailable or the accelerated path fails, the app uses the v1.2 compatibility path with an intermediate WebM and embedded FFmpeg WASM. On detected smartphones, slide snapshots are still created progressively and temporary Canvas backing stores are released promptly. The bundled FFmpeg JavaScript/WebAssembly runtime is embedded at build time and does not fetch media or code at runtime.
+Video export remains local. On the v1.3 accelerated path, encoded H.264/AAC chunks and the generated MP4 are kept in browser memory while narration audio is decoded per scene; there is no real-time intermediate WebM and FFmpeg WASM is not started. The MP4 container is written by the app’s built-in ISO BMFF muxer. When supported, the compatibility path can take over after a WebCodecs failure using an intermediate WebM and embedded FFmpeg WASM. On detected smartphones, slide snapshots are still created progressively and temporary Canvas backing stores are released promptly. The bundled FFmpeg JavaScript/WebAssembly runtime is embedded at build time and does not fetch media or code at runtime.
 
 Project save/resume is also local. A `.pvm` file is created only after an explicit save action and contains the source PPTX, editable scene state, narration assets, optional BGM, and output settings. The app does not autosave presentation content to LocalStorage or IndexedDB, and generated MP4 is intentionally not embedded in the project. TXT/SRT/VTT exports are generated as local Blob downloads.
 
@@ -36,6 +36,7 @@ No runtime CDN, analytics, telemetry, external font, cloud TTS API, AI API, or c
 ## File and renderer lifecycle
 
 - Maximum PPTX size: 150 MB.
+- The metadata parser checks each stored or deflated entry against a 32 MiB limit and a 256 MiB cumulative read budget. It stops decoding when the output would exceed the declared length. A size mismatch or limit violation aborts import before replacing the current deck.
 - Maximum local narration/BGM audio file size: 100 MB each.
 - Replacing the presentation invalidates stale parsing/rendering work.
 - Presentation/narration/video/project content is not stored automatically in LocalStorage or IndexedDB. Explicit `.pvm` files are saved only where the user chooses through the browser download flow.

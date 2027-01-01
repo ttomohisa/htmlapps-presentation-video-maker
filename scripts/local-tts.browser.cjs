@@ -20,6 +20,14 @@ async function download(page, button, destination) {
   return fs.readFile(destination);
 }
 
+async function waitForVideo(page) {
+  // Both tests export once from a fresh page. Let the full conversion finish before starting the download timeout.
+  const report = await page.waitForFunction(() => window.PVMPerformance.getLastReport(), null, {timeout});
+  const {details} = await report.jsonValue();
+  assert.ok(!details.error, details.error);
+  await page.locator('#videoResultPreview[src]').waitFor({timeout});
+}
+
 function checkProject(bytes) {
   const end = 12 + bytes.readUInt32LE(8);
   const project = JSON.parse(bytes.toString('utf8', 12, end));
@@ -167,7 +175,7 @@ async function main() {
     await page.goto(app);
     await page.locator('#projectInput').setInputFiles(pvm);
     await page.locator('#createVideoButton').click();
-    await page.locator('#videoResultPreview[src]').waitFor({timeout});
+    await waitForVideo(page);
     const result = await download(page, '#saveVideoButton', path.join(workspace, 'bilingual.mp4'));
     checkMp4(result);
     await page.locator('summary[data-i18n="textExportTitle"]').click();
@@ -258,7 +266,13 @@ async function main() {
     assert.equal(await phone.locator('#guidePrimary[data-action="batch"]').evaluate(button=>button===document.activeElement),true);
     await watchSpeechProgress(phone);
     await phone.locator('#guidePrimary[data-action="batch"]').click();
+    await phone.locator('#localTtsCancel').waitFor();
+    for (const id of ['scriptInput','sceneEnabledInput','prePaddingInput','postPaddingInput','localTtsRate','slideList','prevSceneButton','nextSceneButton']) {
+      assert.ok(await phone.locator('#'+id).evaluate(el => Boolean(el.closest('[inert]'))), id+' locked during batch');
+    }
+    assert.equal(await phone.locator('#localTtsCancel').evaluate(el => Boolean(el.closest('[inert]'))), false);
     await phone.locator('#guidePrimary[data-action="output"]').waitFor({timeout});
+    assert.equal(await phone.locator('#scriptInput').evaluate(el => Boolean(el.closest('[inert]'))), false);
     const batchUpdates = await phone.evaluate(() => window.pvmTestSpeechProgress);
     const fractions = batchUpdates.map(update => update.fraction);
     assert.deepEqual(fractions, [...fractions].sort((a,b) => a-b), 'batch progress never goes backwards');
@@ -289,6 +303,7 @@ async function main() {
     const workerClosed = worker.waitForEvent('close');
     await phone.locator('#createVideoButton').click();
     await workerClosed;
+    await waitForVideo(phone);
     const phoneMp4 = await download(phone, '#saveVideoButton', path.join(workspace, 'mobile-bilingual.mp4'));
     checkMp4(phoneMp4);
     await mobile.close();

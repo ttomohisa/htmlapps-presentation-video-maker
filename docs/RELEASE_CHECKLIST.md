@@ -24,9 +24,11 @@ Use this checklist for every Presentation Video Maker release. Version-specific 
 - Test Japanese and English desktop UI.
 - Open Help on a scrollable desktop page and at a narrow, short viewport such as 393 × 252 px, in both languages. Scroll to the final paragraph; confirm the header and Close button remain reachable.
 - Wheel at the Help body edge and outside the dialog; the background page must stay still. Close by button, Escape, and backdrop, checking normal page scrolling and opener focus after each route. Repeat opening and forward/reverse keyboard navigation. A resized viewport is not a physical-device or software-keyboard test.
-- Above 600 px, confirm the shield appears beside the introduction before opening a file. Open a PowerPoint or saved project and revisit the import step to confirm the badge stays hidden. At 600 px and below, it should also be hidden before import.
+- At 821 px and above, confirm the shield appears beside the introduction before import and the informational footer is visible. At 820 px and below, confirm both are hidden and Help still shows the version and license. After opening a deck or project, return to the import step and check the badge stays hidden at all widths.
+- At 600 px and below, check that the drag-and-drop prompt is hidden and the file picker remains usable.
 - Test at least 390 px and 360 px widths with no horizontal page overflow.
 - Confirm the PPTX drop area closes after a successful load.
+- Try replacing an edited deck with one whose slide or notes XML exceeds the 32 MiB limit or has the wrong length. Check that an import error appears and the original script and narration are still available.
 - Switch between Open file, Narration and Video. On a narrow screen, expand the slide list and choose a slide to edit.
 - Confirm Previous / Next scene controls remain usable.
 - Test long file names, long scripts, and a many-slide fixture.
@@ -52,6 +54,7 @@ Use this checklist for every Presentation Video Maker release. Version-specific 
 - Test microphone narration.
 - Test local audio-file narration.
 - Mix local model synthesis, browser speech capture, microphone recording, and an imported audio file across scenes.
+- During a Kokoro batch, check that slide selection and editing are locked. Cancel after one slide, verify that its audio remains, then resume editing.
 - With the browser offline, select the pinned model and both voices. Test Japanese text with English words, US English text, single-scene generation, batch generation, cancellation, and missing or invalid files.
 - On Windows Chrome/Edge, test **Record this slide** for TTS and confirm only the selected TTS scene is replaced after successful capture.
 - Confirm cancelling/failing selected-scene TTS preserves the previous scene audio.
@@ -80,6 +83,7 @@ Use this checklist for every Presentation Video Maker release. Version-specific 
 
 - Generate 720p H.264/AAC MP4.
 - Generate 1080p H.264/AAC MP4.
+- With three narrated slides and no padding, compare the video length estimate with the last SRT and VTT cue. Cut should add no gap and Fade should add 0.35 seconds per boundary on both export paths. Check the displayed result against the MP4 duration.
 - Test Fade, burned-in subtitles, and local BGM.
 - Confirm the last slide remains in the final video.
 - Confirm cancelling or failing a replacement export does not delete the previous successful MP4.
@@ -92,6 +96,7 @@ Use this checklist for every Presentation Video Maker release. Version-specific 
 - Confirm the fast-path MP4 contains both H.264 video and AAC audio and opens in a normal player.
 - Confirm Cut, Fade, burned-in subtitles, pre/post padding, local BGM volume/loop, and the final slide match the compatibility output.
 - Confirm a forced/real fast-path failure falls back automatically in `auto` mode without deleting the previous successful MP4.
+- With WebCodecs H.264/AAC available, verify export without MediaRecorder or FFmpeg. Check that the button stays disabled with a helpful explanation when neither path is supported.
 - Confirm browsers without `VideoEncoder` or `AudioEncoder` continue through the compatibility exporter.
 - Confirm no runtime network request is introduced and `connect-src 'none'` remains intact.
 

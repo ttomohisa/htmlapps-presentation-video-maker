@@ -18,7 +18,9 @@ $required = @(
   "docs\DEPENDENCIES.ja.md",
   "docs\RELEASE_CHECKLIST.md",
   "src\index.template.html",
+  "tests\help-copy.test.cjs",
   "tests\help-modal-layout.test.cjs",
+  "tests\mobile-help-footer.test.cjs",
   "build-standalone.ps1",
   "scripts\build-self-extract.ps1",
   "scripts\check-powershell-syntax.ps1",
@@ -180,19 +182,24 @@ try {
 # Application regressions use Node's built-in test runner.
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) { throw "Node.js 20+ is required for application regression tests." }
 function Invoke-ApplicationRegressionTests {
-  param([string]$HtmlPath)
+  param([string]$HtmlPath, [switch]$BuiltHtml)
+  # Expand the glob in PowerShell so Node 20 and Windows get explicit paths.
+  $tests = @(Get-ChildItem -LiteralPath (Join-Path $Root "tests") -File -Filter "*.test.cjs" |
+    Sort-Object Name | Where-Object {
+      # The standalone speech engines read their JS directly and only need one pass.
+      -not $BuiltHtml -or $_.Name -notin @("local-tts-engine.test.cjs", "local-tts-phonemes.test.cjs")
+    } | ForEach-Object { $_.FullName })
+  if (-not $tests.Count) { throw "No application regression tests found." }
   $previousTestHtml = $env:PVM_TEST_HTML
   try {
     $env:PVM_TEST_HTML = $HtmlPath
-    & node --test (Join-Path $Root "tests/subtitle-export.test.cjs") (Join-Path $Root "tests/header-language.test.cjs") (Join-Path $Root "tests/video-result-stale.test.cjs") (Join-Path $Root "tests/video-audio-encoding.test.cjs") (Join-Path $Root "tests/help-modal-layout.test.cjs") (Join-Path $Root "tests/guided-narration.test.cjs")
+    & node --test @tests
     if ($LASTEXITCODE -ne 0) { throw "Application regression tests failed for $HtmlPath." }
   } finally {
     $env:PVM_TEST_HTML = $previousTestHtml
   }
 }
 Invoke-ApplicationRegressionTests -HtmlPath (Join-Path $Root "src/index.template.html")
-& node --test (Join-Path $Root "tests/local-tts-engine.test.cjs") (Join-Path $Root "tests/local-tts-phonemes.test.cjs")
-if ($LASTEXITCODE -ne 0) { throw "Local TTS regression failed." }
 
 $app = Get-Content -Raw -Encoding UTF8 (Join-Path $Root "app.config.json") | ConvertFrom-Json
 if ([string]::IsNullOrWhiteSpace([string]$app.name)) { throw "app.config.json: name is required" }
@@ -204,7 +211,7 @@ if ($ForceDownload) { $buildArguments.ForceDownload = $true }
 & (Join-Path $Root "build-standalone.ps1") @buildArguments
 
 # The builder verifies that the self-extract payload restores these same bytes.
-Invoke-ApplicationRegressionTests -HtmlPath (Join-Path $Root ([string]$app.build.output))
+Invoke-ApplicationRegressionTests -HtmlPath (Join-Path $Root ([string]$app.build.output)) -BuiltHtml
 
 Write-Host "[OK] Repository check passed." -ForegroundColor Green
 

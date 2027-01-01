@@ -37,10 +37,7 @@ jobs:
         }
     - name: Build and verify standalone HTML
       shell: pwsh
-      run: |
-        ./scripts/check-repository.ps1
-        node --test tests/mobile-help-footer.test.cjs
-        if ($LASTEXITCODE -ne 0) { throw "Footer / Help source regression failed." }
+      run: ./scripts/check-repository.ps1
     - name: Verify phone layout in Chromium
       shell: pwsh
       run: |

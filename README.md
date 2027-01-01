@@ -37,7 +37,7 @@ GitHub Pages delivers the initial HTML. The optional model and voice downloads a
 - **Export scripts and subtitles** — Save the current scripts as TXT or export the current video timeline as SRT / VTT for use outside the app.
 - **Keep narration work editable** — Adjust scripts, include/exclude slides, before/after padding, voice, and speech rate, with stale-audio tracking when narration settings change.
 - **Preview PowerPoint with higher fidelity** — Use pinned `@aiden0z/pptx-renderer@1.2.4` for the main slide preview and `html2canvas@1.4.1` for origin-clean video snapshots.
-- **Create a finished MP4 locally** — Choose 720p or 1080p, Cut or Fade, burned-in subtitles, and optional local BGM. Supported browsers use accelerated WebCodecs export; other environments automatically keep the established MediaRecorder + FFmpeg WASM compatibility path.
+- **Create a finished MP4 locally** — Choose 720p or 1080p, Cut or Fade, burned-in subtitles, and optional local BGM. The app prefers WebCodecs and can switch to MediaRecorder and FFmpeg WASM when the browser supports them.
 - **Smartphone workflow** — Smartphones use the Open file / Narration / Video workflow, default new slides to Kokoro where supported, start video output at 720p, and stream slide snapshots during export to reduce peak memory.
 - **Private, single-HTML operation** — Runtime libraries are embedded, the UI is Japanese/English, and the app keeps `connect-src 'none'` with no runtime CDN, analytics, telemetry, or cloud TTS API.
 
@@ -80,7 +80,7 @@ Node.js, Python, and a local web server are not required for the normal Windows 
 ## Usage
 
 1. **Open file** — Open or drop a .pptx file (up to 150 MB). To resume, use **Open saved work (.pvm)**.
-2. **Narration** — Choose a language and prepare the voice files, then create audio for all remaining slides. The progress bar tracks the whole batch, including completed portions of the current slide. When a slide has no notes, **Check script** opens the draft made from the slide text.
+2. **Narration** — Choose a language and prepare the voice files, then create audio for all remaining slides. The progress bar tracks the whole batch, including completed portions of the current slide. To switch slides or edit a script during a batch, cancel generation. Completed audio is kept. When a slide has no notes, **Check script** opens the draft made from the slide text.
 3. **Edit a slide** — Pick a slide from the list. **Settings for this slide** includes its narration method, language, speed, timing and inclusion. You can record your voice or select a local audio file. While listening, pause or seek with the player below the script. After editing a script with generated narration, select **Update audio for this slide** to hear the revision.
 4. **Record computer speech on Windows** — Choose a local system voice, then select **Entire Screen** and **Share system audio** when prompted. Other sounds from your computer may also be recorded.
 5. **Video** — Create the MP4, preview it and select **Save MP4**. Open **Subtitles, music and transitions** to adjust them before export. Select **Save work** to keep a separate .pvm for future edits.
@@ -99,11 +99,11 @@ The output area can also save:
 
 When a scene has a measured/recorded narration duration it is used for subtitle timing; otherwise the current duration estimate is used. Open **Subtitle preview** in the output area and choose SRT / VTT to inspect the complete download text and cue count before saving. The preview is read-only and updates as scripts, included scenes, padding, audio duration, and transition settings change. Edit narration in the script field; opening the preview does not download anything.
 
-The preview shares the download serializer (the invisible UTF-8 BOM is omitted from display). Timestamps round to whole milliseconds with correct second/minute/hour carry. Exported cue timing keeps equal segment durations and the existing 45 ms Cut gap, so it may differ from burned-in subtitles and the accelerated video timeline.
+The preview shares the download serializer (the invisible UTF-8 BOM is omitted from display). Timestamps round to whole milliseconds with correct second/minute/hour carry. Video length, MP4 export and SRT/VTT use the same transition timing between included slides. Cut adds no gap and Fade adds 0.35 seconds. External cues divide each narration equally, so individual captions can differ from burned-in subtitles. The finished preview uses the actual MP4 duration when available.
 
 ## Video creation pipeline
 
-Supported browsers encode H.264 video and AAC audio directly into an MP4 with WebCodecs. When accelerated export is unavailable, the app uses two stages:
+Supported browsers encode H.264 video and AAC audio directly into an MP4 with WebCodecs. Both export paths require Web Audio. Only the compatibility path needs MediaRecorder, Canvas stream capture and the bundled FFmpeg runtime. It uses two stages.
 
 1. The browser renders the included slides, plays scene narration on a Canvas/Web Audio timeline, mixes optional BGM, burns subtitles, and records an intermediate WebM with MediaRecorder. This composition stage runs approximately in real time because the timeline is captured while it plays.
 2. The embedded FFmpeg WASM Builder v1.6.0 `video-compressor` runtime converts the intermediate WebM to H.264/AAC MP4.
@@ -192,7 +192,7 @@ The GitHub Pages version still requires the initial HTML request. To use the app
 
 ### Accelerated video export
 
-On supported browsers, H.264 and AAC are encoded locally with WebCodecs and written directly into MP4 by the app’s built-in ISO BMFF muxer. The accelerated path does not create an intermediate WebM and does not start FFmpeg WASM. Unchanged slide intervals use variable-duration video samples instead of encoding the same image 30 times per second; new frames are emitted for subtitle changes and during fades. If the browser cannot provide the required codecs or the accelerated path cannot complete, the app automatically falls back to the compatibility exporter. Neither path uploads presentation or audio data.
+On supported browsers, H.264 and AAC are encoded locally with WebCodecs and written directly into MP4 by the app’s built-in ISO BMFF muxer. The accelerated path does not create an intermediate WebM and does not start FFmpeg WASM. Unchanged slide intervals use variable-duration video samples instead of encoding the same image 30 times per second; new frames are emitted for subtitle changes and during fades. If the required codecs are missing or encoding fails, the app automatically uses the compatibility exporter when available. If neither path works, the Video screen explains which features are missing. Neither path uploads presentation or audio data.
 
 ## Limitations
 
@@ -204,7 +204,7 @@ On supported browsers, H.264 and AAC are encoded locally with WebCodecs and writ
 - System-audio capture can include notification sounds, music, or other applications.
 - `.pvm` is an explicit local save/resume file; the app does not autosave presentation content to LocalStorage or IndexedDB.
 - SRT/VTT cue timing follows the current app timeline and may use estimated narration duration for scenes that have not been measured/recorded yet.
-- When H.264/AAC WebCodecs encoding is unavailable, the app falls back to the compatibility exporter; that path uses real-time MediaRecorder composition and may take roughly the video duration or longer.
+- Compatibility export uses real-time MediaRecorder composition and may take roughly the video duration or longer.
 - Large or complex PowerPoint decks, high-resolution rendering, and 1080p export can consume substantial device memory.
 - The current UI accepts one PPTX up to 150 MB and local narration/BGM files up to 100 MB each.
 
@@ -226,7 +226,9 @@ Bug reports and feature proposals are welcome through GitHub Issues. See [CONTRI
 
 ### Application regression checks
 
-Run `node --test tests/*.test.cjs` with Node.js 20 or later. The canonical `scripts/check-repository.ps1` check checks the text and audio engines and runs the workflow, subtitle, language, Help layout and video regressions against both the source and the generated readable HTML. The build verifies that the self-extracting payload restores the same readable bytes. `PVM_TEST_HTML` selects another readable HTML for a focused artifact check. These dependency-free tests cover actual source functions and event handlers using DOM/media doubles, plus static Help-layout guards; they do not replace native desktop/mobile wheel, focus, viewport, or real-media testing.
+Run `node --test tests/*.test.cjs` with Node.js 20 or later. The standard `scripts/check-repository.ps1` check discovers every `tests/*.test.cjs` file. It runs the full suite on the source and repeats the HTML tests, including Help copy and footer visibility, on the readable build. The build verifies that the self-extracting payload restores those same bytes. Use `PVM_TEST_HTML` to select a different readable HTML file.
+
+Pull request validation and the main Pages build both run this check. The PR preview workflow also runs `scripts/mobile-layout.browser.cjs` in Chromium at several viewport widths. See [Offline verification](VERIFY_OFFLINE.md) for device and media checks.
 
 ## License
 
@@ -236,4 +238,4 @@ Licensed under the [GNU General Public License v3.0](LICENSE).
 
 ## Version and licensing
 
-In Help, open **About this app** for the version, UTC build time, full app license and source address. This works even in a saved HTML file with no connection. **Copy version info** copies only public build details. Input and filenames stay out of the clipboard. Review the separate credits and licenses for bundled software or assets.
+At 820 CSS pixels and below, the local-processing badge and informational footer are hidden. In Help, open **About this app** for the version, UTC build time, full app license and source address. This works even in a saved HTML file with no connection. **Copy version info** copies only public build details. Input and filenames stay out of the clipboard. Review the separate credits and licenses for bundled software or assets.

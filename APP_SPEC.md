@@ -66,6 +66,8 @@ Presentation content is not persisted automatically in LocalStorage or IndexedDB
 
 The browser-native ZIP/XML parser remains responsible for scene metadata, speaker-note extraction, and compatibility hints. It uses `DataView`, `DecompressionStream('deflate-raw')`, and `DOMParser`.
 
+Metadata reads are limited to 32 MiB per entry and 256 MiB in total per import, including repeated reads. Check the declared size before decoding and stop as soon as the output would exceed it. Reject truncated or mismatched entries. A failed metadata read leaves the current deck and its audio intact.
+
 Primary renderer:
 
 ```text
@@ -154,6 +156,8 @@ Each scene has `audioSource` with one of `local`, `tts`, `mic`, or `file`. A suc
 - `file`: accepts a local audio file up to 100 MB, reads duration locally, and stores the File directly as the scene audio Blob.
 
 All four sources remain local and can coexist in one final MP4.
+
+During a Kokoro batch, lock slide selection and editing, including scripts, inclusion, timing and voice settings. Keep progress and cancellation available. Report completed and skipped slide counts if any target becomes ineligible. Cancelling keeps audio already generated. These restrictions do not apply to navigation during computer-speech capture.
 
 ## 10. On-device SpeechSynthesis
 
@@ -245,7 +249,7 @@ The project includes:
 
 Model and voice files stay separate from the project. Saved narration can be played and exported before selecting model files again. The generated MP4 also stays separate.
 
-TXT export writes non-empty scripts grouped by slide. SRT/VTT export uses enabled-scene ordering, pre-padding, scene duration, and the existing subtitle-export transition timing. Recorded/measured narration duration is preferred; otherwise the current estimate is used. External cues retain equal segment timing and the existing 45 ms Cut gap, so exact synchronization with burned-in subtitles or the accelerated video path is not guaranteed. All exports are created locally through explicit download actions.
+TXT export writes non-empty scripts grouped by slide. SRT/VTT export uses enabled-scene ordering, pre-padding, scene duration and the video transition duration. Recorded or measured narration duration takes precedence over estimates. External cues divide narration time equally among segments, so their boundaries can differ from burned-in captions. All exports are created locally through explicit download actions.
 
 The text-export card includes a native, initially collapsed subtitle preview with a labeled SRT/VTT selector, localized cue count, and a read-only, selectable, scrollable text field. It displays the complete current download text (without the invisible UTF-8 BOM), using the same serializer as the download actions. Opening or changing the format recomputes the preview; while open, script, inclusion, padding, measured/recorded duration, narration rate/source, transition, language, project-open and source changes refresh it without moving focus. Source invalidation clears old content immediately. Collapsed previews do not serialize scripts. Preview actions never create downloads or mutate project/media state, and preview preferences are not saved in the project format.
 
@@ -264,6 +268,10 @@ Output options in v1.3.0:
 - explicit save after successful generation
 
 The previous successful MP4 remains available when output settings change. Show its outdated-output warning only while that result is stale; a successful generation or regeneration must hide the warning, including when its visible layout uses flex. Renaming or saving the MP4 does not mark it stale, and clearing the result hides both the output and warning.
+
+Use one transition duration between consecutive included slides for the estimate, both MP4 paths (audio and video) and SRT/VTT. Cut adds no time. Fade adds 0.35 seconds. The last slide has no trailing transition. The finished preview shows the media duration when available, with the estimate as a fallback. Recording overhead and codec padding can affect actual playback length.
+
+MP4 creation requires Web Audio and at least one available export path. Check WebCodecs for the chosen output dimensions and AAC settings. Only the compatibility path requires MediaRecorder, Canvas stream capture and the embedded FFmpeg runtime with gzip decompression. If fast encoding fails, auto mode retries only when the compatibility path is available. Explain missing capabilities when neither path is usable.
 
 The preferred video pipeline is:
 
@@ -293,7 +301,7 @@ embedded FFmpeg WASM H.264/AAC transcode
 MP4
 ```
 
-The fallback intentionally runs approximately in real time during MediaRecorder composition. No intermediate or final media is uploaded on either path.
+The compatibility path records in real time. Prepare the first slide before starting the recorder and the next slide during playback. Rendering a complex slide can still take longer than the preceding slide plays. Use a silent audio output where supported so recording does not depend on the speaker clock. No intermediate or final media is uploaded on either path.
 
 Smartphone video path in v1.2.0:
 
@@ -329,7 +337,7 @@ The application repository is distributed under GPL-3.0 in v1.3.0. See `THIRD_PA
 
 Help uses a viewport-bounded native dialog with one scrollable body and a fixed header. Closing it restores ordinary page scrolling and preserves the page position. The final build metadata remains readable in both languages at narrow, short viewport sizes.
 
-On the initial import screen, a single sentence describes the PowerPoint-to-narrated-MP4 workflow. Above 600 px, the green shield and local-processing label sit to its right, above the file drop zone, as in Video Contact Sheet. Opening a PowerPoint or a saved project hides the introduction and badge, including when returning to the import step. The informational footer appears above 600 px. At 600 px and below, the badge and footer are hidden while navigation and controls remain available.
+On the initial import screen, a single sentence describes the PowerPoint-to-narrated-MP4 workflow. Above 820 CSS pixels, the green shield and local-processing label sit to its right, above the file drop zone. The informational footer is also visible. Opening a PowerPoint or a saved project hides the introduction and badge, including when returning to the import step. At 820 CSS pixels and below, hide the badge and footer while keeping navigation, controls and the version and license in Help available. The compact layout at 600 CSS pixels and below also hides the drag-and-drop prompt and keeps the file picker visible.
 
 ### Shared navigation
 
