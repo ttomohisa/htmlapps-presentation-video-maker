@@ -80,7 +80,7 @@ Node.js, Python, and a local web server are not required for the normal Windows 
 ## Usage
 
 1. **Open file** — Open or drop a .pptx file (up to 150 MB). To resume, use **Open saved work (.pvm)**.
-2. **Narration** — Choose a language and prepare the voice files, then create audio for all remaining slides. The progress bar tracks the whole batch, including completed portions of the current slide. When a slide has no notes, **Check script** opens the draft made from the slide text.
+2. **Narration** — Choose a language and prepare the voice files, then create audio for all remaining slides. The progress bar tracks the whole batch, including completed portions of the current slide. To switch slides or edit a script during a batch, cancel generation. Completed audio is kept. When a slide has no notes, **Check script** opens the draft made from the slide text.
 3. **Edit a slide** — Pick a slide from the list. **Settings for this slide** includes its narration method, language, speed, timing and inclusion. You can record your voice or select a local audio file. While listening, pause or seek with the player below the script. After editing a script with generated narration, select **Update audio for this slide** to hear the revision.
 4. **Record computer speech on Windows** — Choose a local system voice, then select **Entire Screen** and **Share system audio** when prompted. Other sounds from your computer may also be recorded.
 5. **Video** — Create the MP4, preview it and select **Save MP4**. Open **Subtitles, music and transitions** to adjust them before export. Select **Save work** to keep a separate .pvm for future edits.

@@ -165,3 +165,72 @@ test('empty speaker notes do not import PowerPoint slide numbers or footers', ()
   assert.equal(notesBodyText(doc(shape('body', text('Welcome')), pageNumber)), 'Welcome');
   assert.equal(notesBodyText(doc(shape('', text('A text box note')), pageNumber)), 'A text box note');
 });
+
+function localBatch(duringGeneration) {
+  const context = production(['generateLocalAudio', 'guidedAudioState', 'localPending', 'localLanguage', 'localVoiceName']);
+  const slides = [1, 2, 3].map(slideNumber => ({
+    slideNumber, script: 'Slide ' + slideNumber, enabled: true, rate: 1, audioSource: 'local'
+  }));
+  const state = {slides, selectedSlideIndex: 0, localFiles: new Map(), localDefaultLanguage: 'ja'};
+  const saved = [];
+  Object.assign(context, {
+    state, AbortController, DOMException,
+    window: {LocalTTS: {async synthesize({text}) {
+      assert.equal(state.localRun.batch, true);
+      duringGeneration?.(state, text);
+      return {blob: new Blob([text]), duration: 1};
+    }}},
+    LOCAL_FILES: {'model_quantized.onnx': {sha256: 'test'}},
+    projectOperationBusy: () => Boolean(state.localRun), canUseMethod: () => true,
+    saveCurrentScript(){}, narrationSource: slide => slide.audioSource,
+    missingLocalFiles: () => [], renderSceneRecordings(){}, refreshCaptureReady(){},
+    commitSceneAudio(slide, blob) { slide.recordingBlob = blob; saved.push(slide.slideNumber); }
+  });
+  return {run: () => context.generateLocalAudio(true), state, saved};
+}
+
+test('a completed batch only counts the initially pending slides', async () => {
+  const {run, state, saved} = localBatch();
+  state.slides[1].enabled = false;
+  await run();
+  assert.deepEqual(saved, [1, 3]);
+  assert.equal(state.localMessage.key, 'localDone');
+  assert.equal(state.localMessage.values.count, 2);
+  assert.equal(state.localRun, null);
+});
+
+for (const change of [{enabled: false}, {script: ''}, {script: 'Changed'}, {rate: 1.5}, {localLanguage: 'en'}]) {
+  test('a batch reports a skipped slide after a change to ' + JSON.stringify(change), async () => {
+    const {run, state, saved} = localBatch(({slides}, text) => {
+      if (text === 'Slide 1') Object.assign(slides[1], change);
+    });
+    await run();
+    assert.deepEqual(saved, [1, 3]);
+    assert.equal(state.localMessage.key, 'localPartial');
+    assert.deepEqual({...state.localMessage.values}, {count: 2, skipped: 1});
+    assert.equal(state.localRun, null);
+  });
+}
+
+test('an in-flight batch result is discarded when its script changes', async () => {
+  const {run, state, saved} = localBatch(({slides}, text) => {
+    if (text === 'Slide 2') slides[1].script = 'Revised';
+  });
+  await run();
+  assert.deepEqual(saved, [1, 3]);
+  assert.equal(state.localMessage.key, 'localPartial');
+  assert.deepEqual({...state.localMessage.values}, {count: 2, skipped: 1});
+});
+
+test('cancelling a batch retains completed audio and ignores the late result', async () => {
+  const {run, state, saved} = localBatch(({localRun}, text) => {
+    if (text === 'Slide 2') localRun.controller.abort();
+  });
+  await run();
+  assert.deepEqual(saved, [1]);
+  assert.equal(await state.slides[0].recordingBlob.text(), 'Slide 1');
+  assert.equal(state.localMessage.key, 'localStopped');
+  assert.equal(state.localMessage.values.count, 1);
+  assert.equal(state.localRun, null);
+  assert.equal(state.localProgress, null);
+});

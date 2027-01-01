@@ -157,6 +157,8 @@ Each scene has `audioSource` with one of `local`, `tts`, `mic`, or `file`. A suc
 
 All four sources remain local and can coexist in one final MP4.
 
+During a Kokoro batch, lock slide selection and editing, including scripts, inclusion, timing and voice settings. Keep progress and cancellation available. Report completed and skipped slide counts if any target becomes ineligible. Cancelling keeps audio already generated. These restrictions do not apply to navigation during computer-speech capture.
+
 ## 10. On-device SpeechSynthesis
 
 The app:

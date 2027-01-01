@@ -258,7 +258,13 @@ async function main() {
     assert.equal(await phone.locator('#guidePrimary[data-action="batch"]').evaluate(button=>button===document.activeElement),true);
     await watchSpeechProgress(phone);
     await phone.locator('#guidePrimary[data-action="batch"]').click();
+    await phone.locator('#localTtsCancel').waitFor();
+    for (const id of ['scriptInput','sceneEnabledInput','prePaddingInput','postPaddingInput','localTtsRate','slideList','prevSceneButton','nextSceneButton']) {
+      assert.ok(await phone.locator('#'+id).evaluate(el => Boolean(el.closest('[inert]'))), id+' locked during batch');
+    }
+    assert.equal(await phone.locator('#localTtsCancel').evaluate(el => Boolean(el.closest('[inert]'))), false);
     await phone.locator('#guidePrimary[data-action="output"]').waitFor({timeout});
+    assert.equal(await phone.locator('#scriptInput').evaluate(el => Boolean(el.closest('[inert]'))), false);
     const batchUpdates = await phone.evaluate(() => window.pvmTestSpeechProgress);
     const fractions = batchUpdates.map(update => update.fraction);
     assert.deepEqual(fractions, [...fractions].sort((a,b) => a-b), 'batch progress never goes backwards');
