@@ -103,7 +103,7 @@ The preview shares the download serializer (the invisible UTF-8 BOM is omitted f
 
 ## Video creation pipeline
 
-Supported browsers encode H.264 video and AAC audio directly into an MP4 with WebCodecs. When accelerated export is unavailable, the app uses two stages:
+Supported browsers encode H.264 video and AAC audio directly into an MP4 with WebCodecs. Both export paths require Web Audio. Only the compatibility path needs MediaRecorder, Canvas stream capture and the bundled FFmpeg runtime. It uses two stages.
 
 1. The browser renders the included slides, plays scene narration on a Canvas/Web Audio timeline, mixes optional BGM, burns subtitles, and records an intermediate WebM with MediaRecorder. This composition stage runs approximately in real time because the timeline is captured while it plays.
 2. The embedded FFmpeg WASM Builder v1.6.0 `video-compressor` runtime converts the intermediate WebM to H.264/AAC MP4.
@@ -192,7 +192,7 @@ The GitHub Pages version still requires the initial HTML request. To use the app
 
 ### Accelerated video export
 
-On supported browsers, H.264 and AAC are encoded locally with WebCodecs and written directly into MP4 by the app’s built-in ISO BMFF muxer. The accelerated path does not create an intermediate WebM and does not start FFmpeg WASM. Unchanged slide intervals use variable-duration video samples instead of encoding the same image 30 times per second; new frames are emitted for subtitle changes and during fades. If the browser cannot provide the required codecs or the accelerated path cannot complete, the app automatically falls back to the compatibility exporter. Neither path uploads presentation or audio data.
+On supported browsers, H.264 and AAC are encoded locally with WebCodecs and written directly into MP4 by the app’s built-in ISO BMFF muxer. The accelerated path does not create an intermediate WebM and does not start FFmpeg WASM. Unchanged slide intervals use variable-duration video samples instead of encoding the same image 30 times per second; new frames are emitted for subtitle changes and during fades. If the required codecs are missing or encoding fails, the app automatically uses the compatibility exporter when available. If neither path works, the Video screen explains which features are missing. Neither path uploads presentation or audio data.
 
 ## Limitations
 
@@ -204,7 +204,7 @@ On supported browsers, H.264 and AAC are encoded locally with WebCodecs and writ
 - System-audio capture can include notification sounds, music, or other applications.
 - `.pvm` is an explicit local save/resume file; the app does not autosave presentation content to LocalStorage or IndexedDB.
 - SRT/VTT cue timing follows the current app timeline and may use estimated narration duration for scenes that have not been measured/recorded yet.
-- When H.264/AAC WebCodecs encoding is unavailable, the app falls back to the compatibility exporter; that path uses real-time MediaRecorder composition and may take roughly the video duration or longer.
+- Compatibility export uses real-time MediaRecorder composition and may take roughly the video duration or longer.
 - Large or complex PowerPoint decks, high-resolution rendering, and 1080p export can consume substantial device memory.
 - The current UI accepts one PPTX up to 150 MB and local narration/BGM files up to 100 MB each.
 

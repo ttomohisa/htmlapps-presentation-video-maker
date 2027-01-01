@@ -295,6 +295,7 @@ async function main() {
     const workerClosed = worker.waitForEvent('close');
     await phone.locator('#createVideoButton').click();
     await workerClosed;
+    await phone.locator('#videoResultPreview[src]').waitFor({timeout});
     const phoneMp4 = await download(phone, '#saveVideoButton', path.join(workspace, 'mobile-bilingual.mp4'));
     checkMp4(phoneMp4);
     await mobile.close();

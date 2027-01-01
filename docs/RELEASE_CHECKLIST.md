@@ -53,6 +53,7 @@ Use this checklist for every Presentation Video Maker release. Version-specific 
 - Test microphone narration.
 - Test local audio-file narration.
 - Mix local model synthesis, browser speech capture, microphone recording, and an imported audio file across scenes.
+- During a Kokoro batch, check that slide selection and editing are locked. Cancel after one slide, verify that its audio remains, then resume editing.
 - With the browser offline, select the pinned model and both voices. Test Japanese text with English words, US English text, single-scene generation, batch generation, cancellation, and missing or invalid files.
 - On Windows Chrome/Edge, test **Record this slide** for TTS and confirm only the selected TTS scene is replaced after successful capture.
 - Confirm cancelling/failing selected-scene TTS preserves the previous scene audio.
@@ -94,6 +95,7 @@ Use this checklist for every Presentation Video Maker release. Version-specific 
 - Confirm the fast-path MP4 contains both H.264 video and AAC audio and opens in a normal player.
 - Confirm Cut, Fade, burned-in subtitles, pre/post padding, local BGM volume/loop, and the final slide match the compatibility output.
 - Confirm a forced/real fast-path failure falls back automatically in `auto` mode without deleting the previous successful MP4.
+- With WebCodecs H.264/AAC available, verify export without MediaRecorder or FFmpeg. Check that the button stays disabled with a helpful explanation when neither path is supported.
 - Confirm browsers without `VideoEncoder` or `AudioEncoder` continue through the compatibility exporter.
 - Confirm no runtime network request is introduced and `connect-src 'none'` remains intact.
 

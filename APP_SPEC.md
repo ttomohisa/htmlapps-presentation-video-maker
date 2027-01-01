@@ -271,6 +271,8 @@ The previous successful MP4 remains available when output settings change. Show 
 
 Use one transition duration between consecutive included slides for the estimate, both MP4 paths (audio and video) and SRT/VTT. Cut adds no time. Fade adds 0.35 seconds. The last slide has no trailing transition. The finished preview shows the media duration when available, with the estimate as a fallback. Recording overhead and codec padding can affect actual playback length.
 
+MP4 creation requires Web Audio and at least one available export path. Check WebCodecs for the chosen output dimensions and AAC settings. Only the compatibility path requires MediaRecorder, Canvas stream capture and the embedded FFmpeg runtime with gzip decompression. If fast encoding fails, auto mode retries only when the compatibility path is available. Explain missing capabilities when neither path is usable.
+
 The preferred video pipeline is:
 
 ```text

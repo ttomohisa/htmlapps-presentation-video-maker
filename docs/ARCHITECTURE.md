@@ -38,8 +38,8 @@ The canonical repository check runs the application regressions against the sour
 6. The user may explicitly save/open a local `.pvm` project containing the source PPTX, scene settings, narration assets, optional BGM, and output settings.
 7. TXT scripts and SRT/VTT subtitle cues can be generated locally from the current scene/timeline data.
 8. Slide visuals are rasterized to an origin-clean Canvas with `html2canvas` and `foreignObjectRendering: false`.
-9. The exporter probes local WebCodecs H.264/AAC support. On supported browsers, Canvas frames are encoded with `VideoEncoder`, narration/BGM PCM is encoded with `AudioEncoder`, and the app’s built-in ISO BMFF muxer writes those encoded tracks directly into MP4 without starting FFmpeg WASM.
-10. If H.264/AAC WebCodecs support is missing or the accelerated path fails, the compatibility exporter composes Canvas/Web Audio into an intermediate WebM with `MediaRecorder` and then transcodes that WebM to H.264/AAC with the bundled FFmpeg WASM runtime.
+9. The Create MP4 button and exporter share a WebCodecs H.264/AAC probe for the current output dimensions. A stale result cannot enable another resolution. On supported browsers, Canvas frames are encoded with `VideoEncoder`, narration/BGM PCM is encoded with `AudioEncoder`, and the app’s built-in ISO BMFF muxer writes those encoded tracks directly into MP4 without starting FFmpeg WASM.
+10. If the accelerated path is unavailable or fails and the browser supports the compatibility path, the compatibility exporter composes Canvas/Web Audio into an intermediate WebM with `MediaRecorder` and then transcodes that WebM to H.264/AAC with the bundled FFmpeg WASM runtime.
 11. The MP4 remains in browser memory until the user saves it.
 
 No presentation, `.pvm` project, narration, BGM, intermediate video, or generated MP4 is uploaded by the application.
@@ -69,7 +69,7 @@ The v1.3.0 accelerated path is intentionally dependency-light and preserves the 
 - Narration audio is decoded one scene at a time, resampled into small PCM blocks, mixed with optional local BGM, and submitted to `AudioEncoder` without playing the whole timeline in real time.
 - The encoder receives continuous 1,024-sample AAC input blocks across scene/transition boundaries and flushes once, at the end. The muxer receives raw AAC access units and length-prefixed AVC samples.
 - The built-in ISO BMFF muxer receives WebCodecs AVC/AAC packets and writes the MP4 container directly. FFmpeg WASM is reserved for the compatibility path.
-- If any capability/configuration/mux step fails, auto mode falls back to the compatibility pipeline instead of losing the export.
+- Both paths need Web Audio. Only the compatibility path requires MediaRecorder, Canvas stream capture, gzip decompression and the embedded FFmpeg runtime. Auto mode can retry there after a fast-path failure. Cancellation never triggers a retry.
 - `PVMPerformance.getLastReport()` exposes development timing data; `PVMPerformance.setMode("fast" | "legacy" | "auto")` is intentionally console-only and is not part of the general-user UI.
 
 No accelerated-export stage performs network access.
