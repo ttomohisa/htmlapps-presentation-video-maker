@@ -20,6 +20,14 @@ async function download(page, button, destination) {
   return fs.readFile(destination);
 }
 
+async function waitForVideo(page) {
+  // Both tests export once from a fresh page. Let the full conversion finish before starting the download timeout.
+  const report = await page.waitForFunction(() => window.PVMPerformance.getLastReport(), null, {timeout});
+  const {details} = await report.jsonValue();
+  assert.ok(!details.error, details.error);
+  await page.locator('#videoResultPreview[src]').waitFor({timeout});
+}
+
 function checkProject(bytes) {
   const end = 12 + bytes.readUInt32LE(8);
   const project = JSON.parse(bytes.toString('utf8', 12, end));
@@ -167,7 +175,7 @@ async function main() {
     await page.goto(app);
     await page.locator('#projectInput').setInputFiles(pvm);
     await page.locator('#createVideoButton').click();
-    await page.locator('#videoResultPreview[src]').waitFor({timeout});
+    await waitForVideo(page);
     const result = await download(page, '#saveVideoButton', path.join(workspace, 'bilingual.mp4'));
     checkMp4(result);
     await page.locator('summary[data-i18n="textExportTitle"]').click();
@@ -295,7 +303,7 @@ async function main() {
     const workerClosed = worker.waitForEvent('close');
     await phone.locator('#createVideoButton').click();
     await workerClosed;
-    await phone.locator('#videoResultPreview[src]').waitFor({timeout});
+    await waitForVideo(phone);
     const phoneMp4 = await download(phone, '#saveVideoButton', path.join(workspace, 'mobile-bilingual.mp4'));
     checkMp4(phoneMp4);
     await mobile.close();

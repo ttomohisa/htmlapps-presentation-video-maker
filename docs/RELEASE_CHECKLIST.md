@@ -28,6 +28,7 @@ Use this checklist for every Presentation Video Maker release. Version-specific 
 - At 600 px and below, check that the drag-and-drop prompt is hidden and the file picker remains usable.
 - Test at least 390 px and 360 px widths with no horizontal page overflow.
 - Confirm the PPTX drop area closes after a successful load.
+- Try replacing an edited deck with one whose slide or notes XML exceeds the 32 MiB limit or has the wrong length. Check that an import error appears and the original script and narration are still available.
 - Switch between Open file, Narration and Video. On a narrow screen, expand the slide list and choose a slide to edit.
 - Confirm Previous / Next scene controls remain usable.
 - Test long file names, long scripts, and a many-slide fixture.

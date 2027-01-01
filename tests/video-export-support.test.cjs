@@ -14,7 +14,7 @@ function section(from, to) {
 const code = [
   section('function videoExportSupport(', 'function updateVideoResultStaleNotice('),
   section('function webCodecsVideoCandidates(', 'async function waitEncoderBackpressure('),
-  section('async function createVideo()', 'function cancelVideo()'),
+  section('function createExportAudioContext(', 'function cancelVideo()'),
   section('function outputDimensions(', 'function videoValidation('),
 ].join('\n');
 
@@ -57,8 +57,10 @@ function harness({fast = true, legacy = true, mode = 'auto', error, mobile = fal
       return {mp4: 'fast MP4', fallbackCount: 0};
     },
     async createSceneSnapshot() { return {}; },
-    async composeIntermediateWebm() { calls.push('capture'); return 'webm'; },
-    async composeIntermediateWebmProgressive() { calls.push('progressive'); return {blob: 'webm', fallbackCount: 0}; },
+    async composeIntermediateWebm(snapshots) {
+      calls.push(snapshots ? 'capture' : 'progressive');
+      return {blob: 'webm', fallbackCount: 0};
+    },
     async transcodeToMp4() { calls.push('transcode'); return 'legacy MP4'; },
     replaceVideoResult(blob) { calls.push(blob); },
   });
@@ -165,4 +167,22 @@ test('forcing compatibility mode does not use available WebCodecs', async () => 
   await ctx.createVideo();
   assert.deepEqual(configs, []);
   assert.deepEqual(calls, ['capture', 'transcode', 'legacy MP4']);
+});
+
+test('recording can use a silent output or fall back to the default audio device', async () => {
+  for (const supportsSilentSink of [true, false]) {
+    const {ctx, calls} = harness({fast: false});
+    const attempts = [];
+    ctx.window.AudioContext = class {
+      get sinkId() { return ''; }
+      constructor(options) {
+        attempts.push(options?.sinkId?.type || 'default');
+        if (options && !supportsSilentSink) throw new TypeError('Unsupported sink');
+      }
+      close() {}
+    };
+    await ctx.createVideo();
+    assert.deepEqual(attempts, supportsSilentSink ? ['none'] : ['none', 'default']);
+    assert.deepEqual(calls, ['capture', 'transcode', 'legacy MP4']);
+  }
 });

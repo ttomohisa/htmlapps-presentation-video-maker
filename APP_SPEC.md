@@ -301,7 +301,7 @@ embedded FFmpeg WASM H.264/AAC transcode
 MP4
 ```
 
-The fallback intentionally runs approximately in real time during MediaRecorder composition. No intermediate or final media is uploaded on either path.
+The compatibility path records in real time. Prepare the first slide before starting the recorder and the next slide during playback. Rendering a complex slide can still take longer than the preceding slide plays. Use a silent audio output where supported so recording does not depend on the speaker clock. No intermediate or final media is uploaded on either path.
 
 Smartphone video path in v1.2.0:
 

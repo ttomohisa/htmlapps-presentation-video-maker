@@ -74,6 +74,8 @@ The v1.3.0 accelerated path is intentionally dependency-light and preserves the 
 
 No accelerated-export stage performs network access.
 
+Desktop and phone exports share the MediaRecorder timeline. The recorder starts once the first slide is ready. While a slide plays, the exporter prepares the next canvas for a Cut or Fade and reuses it for playback. On phones, it also rasterizes that next slide on demand. Where supported, export uses a silent 48 kHz Web Audio output to avoid device clock changes during capture. Audio is still routed to the recording stream.
+
 ## Smartphone runtime path
 
 The smartphone workflow keeps the same local-only project and media pipeline but changes resource handling and capability presentation:

@@ -2,12 +2,11 @@
 
 ## Unreleased
 
-- Keep Cut transitions gapless in duration estimates, both MP4 paths and SRT/VTT. Show the finished video's duration when available.
+- Use the same timing for Cut and Fade in duration estimates, both MP4 paths and SRT/VTT. Prepare the next slide during recording and show the finished video's duration when available.
 - Allow WebCodecs H.264/AAC exports without MediaRecorder or FFmpeg. Check compatibility support before retrying a failed export.
 - Lock slide editing during batch narration and report skipped slides. Cancelling keeps completed audio.
 - Limit PPTX metadata decompression and preserve the current deck when a replacement fails validation.
 - Run Help and footer regressions in the standard checks. Use the same 820 px breakpoint for the badge and informational footer.
-
 - Place the version and app license in the desktop footer. Make version details, source and the license available offline in Help on phones and desktops.
 - Add a version-only copy action with a manual fallback when clipboard access is denied.
 

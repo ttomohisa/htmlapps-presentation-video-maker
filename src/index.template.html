@@ -2971,7 +2971,7 @@
       }
       function videoExportSupport(){
         const AudioContextClass=window.AudioContext||window.webkitAudioContext;
-        if(!AudioContextClass) return {supported:false,reason:'videoNoWebAudio'};
+        if(typeof AudioContextClass!=='function') return {supported:false,reason:'videoNoWebAudio'};
         const {width,height}=outputDimensions(), mode=PVM_PERFORMANCE.mode;
         const capture=typeof window.MediaRecorder==='function'&&typeof HTMLCanvasElement.prototype.captureStream==='function';
         const ffmpeg=window.BrowserFFmpeg;
@@ -3178,6 +3178,7 @@
             const blob=await canvasBlob(high.canvas,'image/png');
             return {blob,fallback:false};
           }catch(error){
+            assertExportActive(signal);
             console.error('High fidelity export snapshot failed',index,error);
             const failure=new Error('HIGH_FIDELITY_SNAPSHOT_FAILED'); failure.cause=error; throw failure;
           }finally{ releaseCanvas(high.canvas); }
@@ -3207,7 +3208,18 @@
       }
       async function prepareBgm(audioContext){ if(!state.bgmFile)return null; try{ const data=await state.bgmFile.arrayBuffer(); return await audioContext.decodeAudioData(data.slice(0)); }catch(error){ console.warn('BGM decode failed',error); const wrapped=new Error('BGM_DECODE_FAILED'); wrapped.cause=error; throw wrapped; } }
       function paintBase(base,canvas,context){ context.globalAlpha=1; context.fillStyle='#000'; context.fillRect(0,0,canvas.width,canvas.height); context.drawImage(base,0,0,canvas.width,canvas.height); }
-      async function buildBaseCanvas(snapshot,width,height,signal){ const base=document.createElement('canvas'); base.width=width;base.height=height; await drawSnapshot(snapshot,base,base.getContext('2d',{alpha:false}),signal); return base; }
+      async function buildBaseCanvas(snapshot,width,height,signal){
+        const base=document.createElement('canvas');
+        base.width=width;
+        base.height=height;
+        try{
+          await drawSnapshot(snapshot,base,base.getContext('2d',{alpha:false}),signal);
+          return base;
+        }catch(error){
+          releaseCanvas(base);
+          throw error;
+        }
+      }
       async function fadeBetween(current,next,canvas,context,signal,requestFrame,seconds){
         const steps=12;
         for(let i=1;i<=steps;i++){
@@ -3223,27 +3235,6 @@
       }
       async function composeIntermediateWebm(snapshots,indexes,width,height,signal,audioContext,audioResumePromise){
         const transition=videoTransitionSeconds();
-        if(!HTMLCanvasElement.prototype.captureStream||!window.MediaRecorder||!audioContext) throw new Error('VIDEO_COMPOSITION_UNSUPPORTED'); if(audioResumePromise) await audioResumePromise; if(audioContext.state==='suspended') await audioContext.resume(); const bgmBuffer=await prepareBgm(audioContext); assertExportActive(signal); const canvas=document.createElement('canvas'); canvas.width=width; canvas.height=height; const context=canvas.getContext('2d',{alpha:false}); const destination=audioContext.createMediaStreamDestination(), canvasStream=canvas.captureStream(30), videoTrack=canvasStream.getVideoTracks()[0]||null, combined=new MediaStream([...canvasStream.getVideoTracks(),...destination.stream.getAudioTracks()]); const mime=chooseVideoMime(), options=mime?{mimeType:mime,videoBitsPerSecond:height>=1080?6500000:3500000,audioBitsPerSecond:128000}:{videoBitsPerSecond:height>=1080?6500000:3500000,audioBitsPerSecond:128000}; const recorder=new MediaRecorder(combined,options); state.videoRecorder=recorder; const chunks=[]; recorder.ondataavailable=event=>{if(event.data?.size)chunks.push(event.data);}; const stopped=new Promise((resolve,reject)=>{recorder.onstop=resolve;recorder.onerror=event=>reject(event.error||new Error('VIDEO_RECORDER_FAILED'));}); const requestFrame=()=>{try{videoTrack?.requestFrame?.();}catch{}}; let framePulse=null,bgmSource=null,bgmGain=null; recorder.start(1000);
-        try{
-          await exportWait(60,signal); requestFrame(); framePulse=setInterval(requestFrame,120);
-          if(bgmBuffer){ bgmSource=audioContext.createBufferSource(); bgmGain=audioContext.createGain(); bgmSource.buffer=bgmBuffer; bgmSource.loop=Boolean($('#bgmLoop')?.checked); bgmGain.gain.value=Math.max(0,Math.min(.3,Number($('#bgmVolume')?.value||15)/100)); bgmSource.connect(bgmGain).connect(destination); bgmSource.start(); }
-          const total=Math.max(1,indexes.length); for(let pos=0;pos<indexes.length;pos++){
-            assertExportActive(signal); const index=indexes[pos], slide=state.slides[index], base=await buildBaseCanvas(snapshots[pos],width,height,signal); paintBase(base,canvas,context); requestFrame(); setVideoProgress(12+Math.round((pos/total)*58),'videoStageComposing'); const pre=Math.max(0,Number(slide.prePadding)||0), post=Math.max(0,Number(slide.postPadding)||0), script=String(slide.script||'').trim(), hasAudio=sceneHasExportAudio(slide); if(hasAudio){ if(pre) await exportWait(pre*1000,signal); const subtitles=script&&$('#videoSubtitles')?.checked?splitSubtitleSegments(script):[]; await playSceneAudio(audioContext,destination,slide,signal,(elapsed,duration)=>{paintBase(base,canvas,context); if(subtitles.length)drawSubtitle(context,canvas,subtitleAtProgress(subtitles,duration?elapsed/duration:0)); requestFrame();}); paintBase(base,canvas,context); requestFrame(); if(post) await exportWait(post*1000,signal); } else await exportWait(sceneVideoDuration(slide)*1000,signal);
-            paintBase(base,canvas,context); requestFrame();
-            if(pos<indexes.length-1&&transition>0){
-              const next=await buildBaseCanvas(snapshots[pos+1],width,height,signal);
-              try { await fadeBetween(base,next,canvas,context,signal,requestFrame,transition); }
-              finally { releaseCanvas(next); }
-            }
-          }
-          if(snapshots.length){ const last=await buildBaseCanvas(snapshots[snapshots.length-1],width,height,signal); paintBase(last,canvas,context); requestFrame(); await exportWait(180,signal); requestFrame(); try{recorder.requestData?.();}catch{} await exportWait(70,signal); }
-        } finally {
-          if(framePulse) clearInterval(framePulse); try{bgmSource?.stop();}catch{} try{bgmSource?.disconnect();bgmGain?.disconnect();}catch{} requestFrame(); if(recorder.state!=='inactive') recorder.stop(); await stopped.catch(()=>{}); state.videoRecorder=null; for(const track of combined.getTracks()) try{track.stop();}catch{}
-        }
-        assertExportActive(signal); if(!chunks.length) throw new Error('EMPTY_INTERMEDIATE_VIDEO'); return new Blob(chunks,{type:mime||'video/webm'});
-      }
-      async function composeIntermediateWebmProgressive(indexes,width,height,signal,audioContext,audioResumePromise){
-        const transition=videoTransitionSeconds();
         if(!HTMLCanvasElement.prototype.captureStream||!window.MediaRecorder||!audioContext) throw new Error('VIDEO_COMPOSITION_UNSUPPORTED');
         if(audioResumePromise) await audioResumePromise; if(audioContext.state==='suspended') await audioContext.resume();
         const bgmBuffer=await prepareBgm(audioContext); assertExportActive(signal);
@@ -3253,40 +3244,72 @@
         const recorder=new MediaRecorder(combined,options); state.videoRecorder=recorder; const chunks=[]; recorder.ondataavailable=event=>{if(event.data?.size)chunks.push(event.data);};
         const stopped=new Promise((resolve,reject)=>{recorder.onstop=resolve;recorder.onerror=event=>reject(event.error||new Error('VIDEO_RECORDER_FAILED'));});
         const requestFrame=()=>{try{videoTrack?.requestFrame?.();}catch{}};
-        let framePulse=null,bgmSource=null,bgmGain=null,currentBase=null,fallbackCount=0;
-        const loadBase=async(position)=>{ assertExportActive(signal); const snapshot=await createSceneSnapshot(indexes[position],width,height,signal); if(snapshot.fallback) fallbackCount++; const base=await buildBaseCanvas(snapshot,width,height,signal); setVideoProgress(12+Math.round((position/Math.max(1,indexes.length))*58),'videoStagePreparing'); return base; };
-        recorder.start(1000);
+        let framePulse=null,bgmSource=null,bgmGain=null,started=false;
+        let currentBase=null,nextBase=null,fallbackCount=0;
+        const loadBase=async position=>{
+          assertExportActive(signal);
+          // Desktop has already rasterized the deck. Phones create snapshots one at a time.
+          const snapshot=snapshots?snapshots[position]:await createSceneSnapshot(indexes[position],width,height,signal);
+          if(snapshot.fallback) fallbackCount++;
+          return buildBaseCanvas(snapshot,width,height,signal);
+        };
+        const playSlide=async(slide,base)=>{
+          paintBase(base,canvas,context);
+          requestFrame();
+          if(!sceneHasExportAudio(slide)) return exportWait(sceneVideoDuration(slide)*1000,signal);
+          const pre=Math.max(0,Number(slide.prePadding)||0), post=Math.max(0,Number(slide.postPadding)||0);
+          if(pre) await exportWait(pre*1000,signal);
+          const subtitles=$('#videoSubtitles')?.checked?splitSubtitleSegments(slide.script):[];
+          await playSceneAudio(audioContext,destination,slide,signal,(elapsed,duration)=>{
+            paintBase(base,canvas,context);
+            if(subtitles.length) drawSubtitle(context,canvas,subtitleAtProgress(subtitles,duration?elapsed/duration:0));
+            requestFrame();
+          });
+          paintBase(base,canvas,context);
+          requestFrame();
+          if(post) await exportWait(post*1000,signal);
+        };
         try{
+          currentBase=await loadBase(0);
+          assertExportActive(signal);
+          recorder.start(1000);
+          started=true;
           await exportWait(60,signal); requestFrame(); framePulse=setInterval(requestFrame,120);
           if(bgmBuffer){ bgmSource=audioContext.createBufferSource(); bgmGain=audioContext.createGain(); bgmSource.buffer=bgmBuffer; bgmSource.loop=Boolean($('#bgmLoop')?.checked); bgmGain.gain.value=Math.max(0,Math.min(.3,Number($('#bgmVolume')?.value||15)/100)); bgmSource.connect(bgmGain).connect(destination); bgmSource.start(); }
-          if(indexes.length) currentBase=await loadBase(0);
-          const total=Math.max(1,indexes.length);
           for(let pos=0;pos<indexes.length;pos++){
-            assertExportActive(signal); const index=indexes[pos], slide=state.slides[index], base=currentBase;
-            paintBase(base,canvas,context); requestFrame(); setVideoProgress(12+Math.round((pos/total)*58),'videoStageComposing');
-            const pre=Math.max(0,Number(slide.prePadding)||0), post=Math.max(0,Number(slide.postPadding)||0), script=String(slide.script||'').trim(), hasAudio=sceneHasExportAudio(slide);
-            if(hasAudio){
-              if(pre) await exportWait(pre*1000,signal);
-              const subtitles=script&&$('#videoSubtitles')?.checked?splitSubtitleSegments(script):[];
-              await playSceneAudio(audioContext,destination,slide,signal,(elapsed,duration)=>{paintBase(base,canvas,context); if(subtitles.length)drawSubtitle(context,canvas,subtitleAtProgress(subtitles,duration?elapsed/duration:0)); requestFrame();});
-              paintBase(base,canvas,context); requestFrame(); if(post) await exportWait(post*1000,signal);
-            } else await exportWait(sceneVideoDuration(slide)*1000,signal);
-            paintBase(base,canvas,context); requestFrame();
-            if(pos<indexes.length-1){
-              if(transition>0){
-                currentBase=await loadBase(pos+1);
-                try { await fadeBetween(base,currentBase,canvas,context,signal,requestFrame,transition); }
-                finally { releaseCanvas(base); }
-              }else{
-                releaseCanvas(base);
-                currentBase=await loadBase(pos+1);
-              }
-            } else { await exportWait(180,signal); requestFrame(); try{recorder.requestData?.();}catch{} await exportWait(70,signal); releaseCanvas(base); currentBase=null; }
+            assertExportActive(signal);
+            setVideoProgress(12+Math.round((pos/indexes.length)*58),'videoStageComposing');
+            // Prepare only the next slide during playback. Settle both tasks before releasing either canvas.
+            const [playback,prepared]=await Promise.allSettled([
+              playSlide(state.slides[indexes[pos]],currentBase),
+              pos+1<indexes.length?loadBase(pos+1):null
+            ]);
+            nextBase=prepared.value;
+            assertExportActive(signal);
+            if(playback.status==='rejected') throw playback.reason;
+            if(prepared.status==='rejected') throw prepared.reason;
+            if(nextBase&&transition>0) await fadeBetween(currentBase,nextBase,canvas,context,signal,requestFrame,transition);
+            releaseCanvas(currentBase);
+            currentBase=nextBase;
+            nextBase=null;
           }
+          await exportWait(180,signal);
+          requestFrame();
+          try{recorder.requestData?.();}catch{}
+          await exportWait(70,signal);
         } finally {
           releaseCanvas(currentBase);
-          if(framePulse) clearInterval(framePulse); try{bgmSource?.stop();}catch{} try{bgmSource?.disconnect();bgmGain?.disconnect();}catch{}
-          requestFrame(); if(recorder.state!=='inactive') recorder.stop(); await stopped.catch(()=>{}); state.videoRecorder=null; for(const track of combined.getTracks()) try{track.stop();}catch{} releaseCanvas(canvas);
+          releaseCanvas(nextBase);
+          if(framePulse) clearInterval(framePulse);
+          try{bgmSource?.stop();}catch{} try{bgmSource?.disconnect();bgmGain?.disconnect();}catch{}
+          if(started){
+            requestFrame();
+            if(recorder.state!=='inactive') recorder.stop();
+            await stopped.catch(()=>{});
+          }
+          state.videoRecorder=null;
+          for(const track of combined.getTracks()) try{track.stop();}catch{}
+          releaseCanvas(canvas);
         }
         assertExportActive(signal); if(!chunks.length) throw new Error('EMPTY_INTERMEDIATE_VIDEO'); return {blob:new Blob(chunks,{type:mime||'video/webm'}),fallbackCount};
       }
@@ -3509,13 +3532,22 @@
       async function transcodeToMp4(webm,width,height,signal){
         setVideoProgress(72,'videoStageTranscoding'); const runner=await loadVideoFfmpeg(); assertExportActive(signal); const args=window.BrowserFFmpeg.videoCompressorArgs({input:'/workerfs/input.webm',output:'/output.mp4',codec:'h264',speed:'fast',maxWidth:width,maxHeight:height,fps:30,crf:23,audioBitrateKbps:128,allowUpscale:true}); const result=await runner.run({files:[{name:'/workerfs/input.webm',data:webm,workerfs:true}],outputs:['/output.mp4'],args,signal,onProgress:progress=>setVideoProgress(72+Math.round(Math.max(0,Math.min(1,progress))*25),'videoStageTranscoding'),onLog:entry=>{if(/error|failed/i.test(entry.message||'')) console.debug('FFmpeg',entry.message);}}); const output=result.files.find(file=>file.name==='/output.mp4'); if(!output?.data?.length) throw new Error('MP4_OUTPUT_MISSING'); return new Blob([output.data],{type:'video/mp4'});
       }
+      function createExportAudioContext(AudioContextClass){
+        // We record to a MediaStream, so we can avoid speaker clock jitter during capture.
+        if('sinkId' in AudioContextClass.prototype){
+          try{ return new AudioContextClass({sampleRate:48000,sinkId:{type:'none'}}); }
+          catch{ /* Some browsers only accept a physical output device. */ }
+        }
+        return new AudioContextClass();
+      }
       async function createVideo(){
         if(projectOperationBusy()||state.micStarting||state.fileLoading) return;
         const validation=videoValidation(); if(!validation.ready){updateVideoExportState();return;} if(state.videoExportPhase!=='idle'&&state.videoExportPhase!=='success'&&state.videoExportPhase!=='error') return;
         const {supported,AudioContextClass,width,height,fast,legacy}=videoExportSupport();
         if(!supported){ updateVideoExportState(); return; }
         if(isSmartphoneMode()) window.LocalTTS?.dispose();
-        const audioContext=new AudioContextClass(); const audioResumePromise=audioContext.state==='suspended'?audioContext.resume():Promise.resolve();
+        const audioContext=createExportAudioContext(AudioContextClass);
+        const audioResumePromise=audioContext.state==='suspended'?audioContext.resume():Promise.resolve();
         markVideoResultStale(); const controller=new AbortController(); state.videoAbortController=controller; const signal=controller.signal;
         const indexes=validation.indexes, report=performanceReportStart();
         let fallbackCount=0, mp4=null;
@@ -3537,32 +3569,24 @@
           if(!mp4){
             if(!legacy) throw new Error('WEB_CODECS_FAST_PATH_UNAVAILABLE');
             report.path='legacy-mediarecorder-ffmpeg';
-            let intermediate;
-            if(isSmartphoneMode()){
-              const composeStarted=performanceStageStart();
-              setVideoPhase('composing');
-              const progressive=await composeIntermediateWebmProgressive(indexes,width,height,signal,audioContext,audioResumePromise);
-              intermediate=progressive.blob;
-              fallbackCount=progressive.fallbackCount;
-              performanceStageEnd(report,'legacyComposeMs',composeStarted);
-            }else{
-              const prepareStarted=performanceStageStart(), snapshots=[];
+            const snapshots=isSmartphoneMode()?null:[];
+            if(snapshots){
+              const prepareStarted=performanceStageStart();
               for(let pos=0;pos<indexes.length;pos++){
                 assertExportActive(signal);
-                const snapshot=await createSceneSnapshot(indexes[pos],width,height,signal);
-                snapshots.push(snapshot);
-                if(snapshot.fallback) fallbackCount++;
+                snapshots.push(await createSceneSnapshot(indexes[pos],width,height,signal));
                 setVideoProgress(2+Math.round(((pos+1)/indexes.length)*10),'videoStagePreparing');
               }
               performanceStageEnd(report,'legacyPrepareMs',prepareStarted);
-              const composeStarted=performanceStageStart();
-              setVideoPhase('composing');
-              intermediate=await composeIntermediateWebm(snapshots,indexes,width,height,signal,audioContext,audioResumePromise);
-              performanceStageEnd(report,'legacyComposeMs',composeStarted);
             }
+            const composeStarted=performanceStageStart();
+            setVideoPhase('composing');
+            const composed=await composeIntermediateWebm(snapshots,indexes,width,height,signal,audioContext,audioResumePromise);
+            fallbackCount=composed.fallbackCount;
+            performanceStageEnd(report,'legacyComposeMs',composeStarted);
             const transcodeStarted=performanceStageStart();
             setVideoPhase('transcoding');
-            mp4=await transcodeToMp4(intermediate,width,height,signal);
+            mp4=await transcodeToMp4(composed.blob,width,height,signal);
             performanceStageEnd(report,'legacyTranscodeMs',transcodeStarted);
           }
           assertExportActive(signal);

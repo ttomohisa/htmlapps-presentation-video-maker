@@ -82,11 +82,59 @@ for (const [mode, gap] of [['cut', 0], ['fade', 350]]) {
     test(mode + ' keeps compatibility narration starts aligned, progressive=' + progressive, async () => {
       const {ctx, audio, starts, waits} = harness(mode);
       const indexes = ctx.videoSceneIndexes();
-      if (progressive) await ctx.composeIntermediateWebmProgressive(indexes, 1280, 720, null, audio);
-      else await ctx.composeIntermediateWebm([{}, {}, {}], indexes, 1280, 720, null, audio);
+      await ctx.composeIntermediateWebm(progressive ? null : [{}, {}, {}], indexes, 1280, 720, null, audio);
       // Ignore recorder startup and final drain, which are outside the slide timeline.
       assert.deepEqual(starts.map(ms => ms - starts[0]), [0, 800 + gap, 1600 + gap * 2]);
       assert.equal(Math.round(waits.slice(1, -2).reduce((a,b) => a+b, 0)), 900 + 2 * gap);
     });
   }
 }
+
+test('phone capture prepares just one slide ahead and reuses it at each Cut', async () => {
+  const {ctx, audio} = harness('cut');
+  const events = [], canvases = new Set();
+  ctx.state.slides.forEach(slide => { slide.prePadding = slide.postPadding = 0; });
+  ctx.createSceneSnapshot = async index => { events.push('prepare ' + index); return {index}; };
+  ctx.buildBaseCanvas = async snapshot => {
+    canvases.add(snapshot);
+    assert.ok(canvases.size <= 2);
+    return snapshot;
+  };
+  ctx.releaseCanvas = canvas => canvases.delete(canvas);
+  ctx.playSceneAudio = async (_audio, _destination, slide) => {
+    const index = ctx.state.slides.indexOf(slide);
+    events.push('start ' + index);
+    await Promise.resolve();
+    events.push('end ' + index);
+  };
+  await ctx.composeIntermediateWebm(null, ctx.videoSceneIndexes(), 1280, 720, null, audio);
+  assert.deepEqual(events, [
+    'prepare 0', 'start 0', 'prepare 1', 'end 0',
+    'start 1', 'prepare 2', 'end 1', 'start 2', 'end 2',
+  ]);
+  assert.equal(canvases.size, 0);
+});
+
+test('a playback error releases both the current and prefetched canvas', async () => {
+  const {ctx, audio} = harness('fade');
+  const released = [];
+  ctx.createSceneSnapshot = async index => ({index});
+  ctx.buildBaseCanvas = async snapshot => snapshot;
+  ctx.releaseCanvas = canvas => { if (canvas?.index != null) released.push(canvas.index); };
+  ctx.playSceneAudio = async () => { throw new Error('playback failed'); };
+  await assert.rejects(ctx.composeIntermediateWebm(null, ctx.videoSceneIndexes(), 1280, 720, null, audio), /playback failed/);
+  assert.deepEqual(released, [0, 1]);
+  assert.equal(ctx.state.videoRecorder, null);
+});
+
+test('a rejected initial snapshot stops tracks without waiting for an unstarted recorder', async () => {
+  const {ctx, audio} = harness('cut');
+  let stopped = false, started = false;
+  ctx.MediaStream = class {getTracks() {return [{stop() {stopped = true;}}];}};
+  ctx.MediaRecorder.prototype.start = () => { started = true; };
+  ctx.createSceneSnapshot = async () => { throw new Error('snapshot failed'); };
+  await assert.rejects(ctx.composeIntermediateWebm(null, ctx.videoSceneIndexes(), 1280, 720, null, audio), /snapshot failed/);
+  assert.equal(stopped, true);
+  assert.equal(started, false);
+  assert.equal(ctx.state.videoRecorder, null);
+});
