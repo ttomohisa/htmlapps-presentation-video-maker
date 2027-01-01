@@ -249,7 +249,7 @@ The project includes:
 
 Model and voice files stay separate from the project. Saved narration can be played and exported before selecting model files again. The generated MP4 also stays separate.
 
-TXT export writes non-empty scripts grouped by slide. SRT/VTT export uses enabled-scene ordering, pre-padding, scene duration, and the existing subtitle-export transition timing. Recorded/measured narration duration is preferred; otherwise the current estimate is used. External cues retain equal segment timing and the existing 45 ms Cut gap, so exact synchronization with burned-in subtitles or the accelerated video path is not guaranteed. All exports are created locally through explicit download actions.
+TXT export writes non-empty scripts grouped by slide. SRT/VTT export uses enabled-scene ordering, pre-padding, scene duration and the video transition duration. Recorded or measured narration duration takes precedence over estimates. External cues divide narration time equally among segments, so their boundaries can differ from burned-in captions. All exports are created locally through explicit download actions.
 
 The text-export card includes a native, initially collapsed subtitle preview with a labeled SRT/VTT selector, localized cue count, and a read-only, selectable, scrollable text field. It displays the complete current download text (without the invisible UTF-8 BOM), using the same serializer as the download actions. Opening or changing the format recomputes the preview; while open, script, inclusion, padding, measured/recorded duration, narration rate/source, transition, language, project-open and source changes refresh it without moving focus. Source invalidation clears old content immediately. Collapsed previews do not serialize scripts. Preview actions never create downloads or mutate project/media state, and preview preferences are not saved in the project format.
 
@@ -268,6 +268,8 @@ Output options in v1.3.0:
 - explicit save after successful generation
 
 The previous successful MP4 remains available when output settings change. Show its outdated-output warning only while that result is stale; a successful generation or regeneration must hide the warning, including when its visible layout uses flex. Renaming or saving the MP4 does not mark it stale, and clearing the result hides both the output and warning.
+
+Use one transition duration between consecutive included slides for the estimate, both MP4 paths (audio and video) and SRT/VTT. Cut adds no time. Fade adds 0.35 seconds. The last slide has no trailing transition. The finished preview shows the media duration when available, with the estimate as a fallback. Recording overhead and codec padding can affect actual playback length.
 
 The preferred video pipeline is:
 

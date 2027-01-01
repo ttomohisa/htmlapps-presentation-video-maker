@@ -99,7 +99,7 @@ The output area can also save:
 
 When a scene has a measured/recorded narration duration it is used for subtitle timing; otherwise the current duration estimate is used. Open **Subtitle preview** in the output area and choose SRT / VTT to inspect the complete download text and cue count before saving. The preview is read-only and updates as scripts, included scenes, padding, audio duration, and transition settings change. Edit narration in the script field; opening the preview does not download anything.
 
-The preview shares the download serializer (the invisible UTF-8 BOM is omitted from display). Timestamps round to whole milliseconds with correct second/minute/hour carry. Exported cue timing keeps equal segment durations and the existing 45 ms Cut gap, so it may differ from burned-in subtitles and the accelerated video timeline.
+The preview shares the download serializer (the invisible UTF-8 BOM is omitted from display). Timestamps round to whole milliseconds with correct second/minute/hour carry. Video length, MP4 export and SRT/VTT use the same transition timing between included slides. Cut adds no gap and Fade adds 0.35 seconds. External cues divide each narration equally, so individual captions can differ from burned-in subtitles. The finished preview uses the actual MP4 duration when available.
 
 ## Video creation pipeline
 

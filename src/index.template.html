@@ -2663,7 +2663,24 @@
         const ms=total%1000, whole=Math.floor(total/1000), s=whole%60, m=Math.floor(whole/60)%60, h=Math.floor(whole/3600);
         return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}${vtt?'.':','}${String(ms).padStart(3,'0')}`;
       }
-      function subtitleTimelineEntries(){ const entries=[]; let cursor=0; const indexes=videoSceneIndexes(), transition=$('#videoTransition')?.value||'fade'; indexes.forEach((index,pos)=>{ const slide=state.slides[index], script=String(slide.script||'').trim(), pre=Math.max(0,Number(slide.prePadding)||0), narration=Math.max(.05,Number(slide.recordingNarrationDuration)||Number(slide.narrationDuration)||estimateSpeechSeconds(slide)); if(script&&narration>0){ const segments=splitSubtitleSegments(script); segments.forEach((segment,i)=>{ entries.push({text:segment,start:cursor+pre+narration*(i/segments.length),end:cursor+pre+narration*((i+1)/segments.length)}); }); } cursor+=sceneVideoDuration(slide); if(pos<indexes.length-1) cursor+=transition==='fade'?.35:.045; }); return entries; }
+      function subtitleTimelineEntries(){
+        const entries=[], indexes=videoSceneIndexes(), transition=videoTransitionSeconds();
+        let cursor=0;
+        indexes.forEach((index,pos)=>{
+          const slide=state.slides[index], script=String(slide.script||'').trim();
+          const pre=Math.max(0,Number(slide.prePadding)||0);
+          const narration=Math.max(.05,Number(slide.recordingNarrationDuration)||Number(slide.narrationDuration)||estimateSpeechSeconds(slide));
+          if(script&&narration>0){
+            const segments=splitSubtitleSegments(script);
+            segments.forEach((text,i)=>{
+              entries.push({text,start:cursor+pre+narration*(i/segments.length),end:cursor+pre+narration*((i+1)/segments.length)});
+            });
+          }
+          cursor+=sceneVideoDuration(slide);
+          if(pos<indexes.length-1) cursor+=transition;
+        });
+        return entries;
+      }
       function exportScriptTxt(){ const blocks=state.slides.map((slide,index)=>{ const script=String(slide.script||'').trim(); return script?`${format('slideN',{n:index+1})}\n${script}`:''; }).filter(Boolean); if(!blocks.length){ showToast(t('textExportEmpty')); return; } downloadBlob(new Blob(['\ufeff'+blocks.join('\n\n')],{type:'text/plain;charset=utf-8'}),`${textExportBase()}-script.txt`); showToast(format('textExportSaved',{format:'TXT'})); }
       function serializeSubtitles(entries,{vtt=false}={}){
         let body=vtt?'WEBVTT\n\n':'';
@@ -2711,7 +2728,7 @@
         if(remainder||!parts.length) parts.push(format('videoSeconds',{n:remainder}));
         return format('videoApproxLength',{time:parts.join(language==='ja'?'':' ')});
       }
-      function renderVideoTimeline(){ const root=$('#videoTimeline'); if(!root) return; root.textContent=''; const indexes=videoSceneIndexes(); const transition=($('#videoTransition')?.value||state.videoTransition)==='fade'?'timelineTransitionFade':'timelineTransitionCut'; indexes.forEach((index,pos)=>{ const scene=document.createElement('div'); scene.className='timeline-scene'; const strong=document.createElement('strong'); strong.textContent=format('timelineSlide',{n:index+1}); const span=document.createElement('span'); span.textContent=formatClock(sceneVideoDuration(state.slides[index])); scene.append(strong,span); root.append(scene); if(pos<indexes.length-1){ const mark=document.createElement('span'); mark.className='timeline-transition'; mark.textContent=`→ ${t(transition)} →`; root.append(mark); } }); }
+      function renderVideoTimeline(){ const root=$('#videoTimeline'); if(!root) return; root.textContent=''; const indexes=videoSceneIndexes(); const transition=videoTransitionSeconds()>0?'timelineTransitionFade':'timelineTransitionCut'; indexes.forEach((index,pos)=>{ const scene=document.createElement('div'); scene.className='timeline-scene'; const strong=document.createElement('strong'); strong.textContent=format('timelineSlide',{n:index+1}); const span=document.createElement('span'); span.textContent=formatClock(sceneVideoDuration(state.slides[index])); scene.append(strong,span); root.append(scene); if(pos<indexes.length-1){ const mark=document.createElement('span'); mark.className='timeline-transition'; mark.textContent=`→ ${t(transition)} →`; root.append(mark); } }); }
       function formatClock(seconds){ const total=Math.max(0,Math.round(Number(seconds)||0)); const h=Math.floor(total/3600), m=Math.floor(total%3600/60), s=total%60; return h?`${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`:`${m}:${String(s).padStart(2,'0')}`; }
       function outputDimensions(){ const height=Number($('#videoResolution')?.value)||1080; let width=Math.round(height*(state.slideAspectRatio||16/9)); if(width%2) width+=1; if(height%2) return {width,height:height+1}; return {width,height}; }
       function videoValidation(){
@@ -2997,6 +3014,13 @@
         if(state.videoResultUrl){ try{URL.revokeObjectURL(state.videoResultUrl);}catch{} }
         state.videoResultUrl=''; state.videoResultBlob=null; state.videoResultDuration=0; state.videoResultStale=false; const preview=$('#videoResultPreview'); if(preview){ try{preview.pause();}catch{} preview.removeAttribute('src'); preview.load?.(); } const result=$('#videoResult'); if(result) result.hidden=true; updateVideoResultStaleNotice();
       }
+      function updateVideoResultDuration(){
+        const preview=$('#videoResultPreview');
+        if(!state.videoResultUrl||preview.currentSrc!==state.videoResultUrl) return;
+        if(!Number.isFinite(preview.duration)||preview.duration<=0) return;
+        state.videoResultDuration=preview.duration;
+        $('#videoResultDuration').textContent=formatClock(preview.duration);
+      }
       function replaceVideoResult(blob,duration,width,height){
         const oldUrl=state.videoResultUrl; const nextUrl=URL.createObjectURL(blob); state.videoResultBlob=blob; state.videoResultUrl=nextUrl; state.videoResultDuration=duration; state.videoResultStale=false; const preview=$('#videoResultPreview'); preview.src=nextUrl; $('#videoResultDuration').textContent=formatClock(duration); $('#videoResultResolution').textContent=`${width} × ${height}`; $('#videoResultSize').textContent=bytesLabel(blob.size); $('#videoResult').hidden=false; updateVideoResultStaleNotice(); if(oldUrl){ try{URL.revokeObjectURL(oldUrl);}catch{} }
       }
@@ -3164,15 +3188,33 @@
       async function prepareBgm(audioContext){ if(!state.bgmFile)return null; try{ const data=await state.bgmFile.arrayBuffer(); return await audioContext.decodeAudioData(data.slice(0)); }catch(error){ console.warn('BGM decode failed',error); const wrapped=new Error('BGM_DECODE_FAILED'); wrapped.cause=error; throw wrapped; } }
       function paintBase(base,canvas,context){ context.globalAlpha=1; context.fillStyle='#000'; context.fillRect(0,0,canvas.width,canvas.height); context.drawImage(base,0,0,canvas.width,canvas.height); }
       async function buildBaseCanvas(snapshot,width,height,signal){ const base=document.createElement('canvas'); base.width=width;base.height=height; await drawSnapshot(snapshot,base,base.getContext('2d',{alpha:false}),signal); return base; }
-      async function fadeBetween(current,next,canvas,context,signal,requestFrame){ const ms=350, steps=12; for(let i=1;i<=steps;i++){assertExportActive(signal); const p=i/steps; context.globalAlpha=1; context.drawImage(current,0,0,canvas.width,canvas.height); context.globalAlpha=p; context.drawImage(next,0,0,canvas.width,canvas.height); context.globalAlpha=1; requestFrame(); await exportWait(ms/steps,signal);} }
+      async function fadeBetween(current,next,canvas,context,signal,requestFrame,seconds){
+        const steps=12;
+        for(let i=1;i<=steps;i++){
+          assertExportActive(signal);
+          context.globalAlpha=1;
+          context.drawImage(current,0,0,canvas.width,canvas.height);
+          context.globalAlpha=i/steps;
+          context.drawImage(next,0,0,canvas.width,canvas.height);
+          context.globalAlpha=1;
+          requestFrame();
+          await exportWait(seconds*1000/steps,signal);
+        }
+      }
       async function composeIntermediateWebm(snapshots,indexes,width,height,signal,audioContext,audioResumePromise){
+        const transition=videoTransitionSeconds();
         if(!HTMLCanvasElement.prototype.captureStream||!window.MediaRecorder||!audioContext) throw new Error('VIDEO_COMPOSITION_UNSUPPORTED'); if(audioResumePromise) await audioResumePromise; if(audioContext.state==='suspended') await audioContext.resume(); const bgmBuffer=await prepareBgm(audioContext); assertExportActive(signal); const canvas=document.createElement('canvas'); canvas.width=width; canvas.height=height; const context=canvas.getContext('2d',{alpha:false}); const destination=audioContext.createMediaStreamDestination(), canvasStream=canvas.captureStream(30), videoTrack=canvasStream.getVideoTracks()[0]||null, combined=new MediaStream([...canvasStream.getVideoTracks(),...destination.stream.getAudioTracks()]); const mime=chooseVideoMime(), options=mime?{mimeType:mime,videoBitsPerSecond:height>=1080?6500000:3500000,audioBitsPerSecond:128000}:{videoBitsPerSecond:height>=1080?6500000:3500000,audioBitsPerSecond:128000}; const recorder=new MediaRecorder(combined,options); state.videoRecorder=recorder; const chunks=[]; recorder.ondataavailable=event=>{if(event.data?.size)chunks.push(event.data);}; const stopped=new Promise((resolve,reject)=>{recorder.onstop=resolve;recorder.onerror=event=>reject(event.error||new Error('VIDEO_RECORDER_FAILED'));}); const requestFrame=()=>{try{videoTrack?.requestFrame?.();}catch{}}; let framePulse=null,bgmSource=null,bgmGain=null; recorder.start(1000);
         try{
           await exportWait(60,signal); requestFrame(); framePulse=setInterval(requestFrame,120);
           if(bgmBuffer){ bgmSource=audioContext.createBufferSource(); bgmGain=audioContext.createGain(); bgmSource.buffer=bgmBuffer; bgmSource.loop=Boolean($('#bgmLoop')?.checked); bgmGain.gain.value=Math.max(0,Math.min(.3,Number($('#bgmVolume')?.value||15)/100)); bgmSource.connect(bgmGain).connect(destination); bgmSource.start(); }
           const total=Math.max(1,indexes.length); for(let pos=0;pos<indexes.length;pos++){
             assertExportActive(signal); const index=indexes[pos], slide=state.slides[index], base=await buildBaseCanvas(snapshots[pos],width,height,signal); paintBase(base,canvas,context); requestFrame(); setVideoProgress(12+Math.round((pos/total)*58),'videoStageComposing'); const pre=Math.max(0,Number(slide.prePadding)||0), post=Math.max(0,Number(slide.postPadding)||0), script=String(slide.script||'').trim(), hasAudio=sceneHasExportAudio(slide); if(hasAudio){ if(pre) await exportWait(pre*1000,signal); const subtitles=script&&$('#videoSubtitles')?.checked?splitSubtitleSegments(script):[]; await playSceneAudio(audioContext,destination,slide,signal,(elapsed,duration)=>{paintBase(base,canvas,context); if(subtitles.length)drawSubtitle(context,canvas,subtitleAtProgress(subtitles,duration?elapsed/duration:0)); requestFrame();}); paintBase(base,canvas,context); requestFrame(); if(post) await exportWait(post*1000,signal); } else await exportWait(sceneVideoDuration(slide)*1000,signal);
-            paintBase(base,canvas,context); requestFrame(); if(pos<indexes.length-1){ if(($('#videoTransition')?.value||'fade')==='fade'){ const next=await buildBaseCanvas(snapshots[pos+1],width,height,signal); await fadeBetween(base,next,canvas,context,signal,requestFrame); } else await exportWait(45,signal); }
+            paintBase(base,canvas,context); requestFrame();
+            if(pos<indexes.length-1&&transition>0){
+              const next=await buildBaseCanvas(snapshots[pos+1],width,height,signal);
+              try { await fadeBetween(base,next,canvas,context,signal,requestFrame,transition); }
+              finally { releaseCanvas(next); }
+            }
           }
           if(snapshots.length){ const last=await buildBaseCanvas(snapshots[snapshots.length-1],width,height,signal); paintBase(last,canvas,context); requestFrame(); await exportWait(180,signal); requestFrame(); try{recorder.requestData?.();}catch{} await exportWait(70,signal); }
         } finally {
@@ -3181,6 +3223,7 @@
         assertExportActive(signal); if(!chunks.length) throw new Error('EMPTY_INTERMEDIATE_VIDEO'); return new Blob(chunks,{type:mime||'video/webm'});
       }
       async function composeIntermediateWebmProgressive(indexes,width,height,signal,audioContext,audioResumePromise){
+        const transition=videoTransitionSeconds();
         if(!HTMLCanvasElement.prototype.captureStream||!window.MediaRecorder||!audioContext) throw new Error('VIDEO_COMPOSITION_UNSUPPORTED');
         if(audioResumePromise) await audioResumePromise; if(audioContext.state==='suspended') await audioContext.resume();
         const bgmBuffer=await prepareBgm(audioContext); assertExportActive(signal);
@@ -3210,8 +3253,14 @@
             } else await exportWait(sceneVideoDuration(slide)*1000,signal);
             paintBase(base,canvas,context); requestFrame();
             if(pos<indexes.length-1){
-              if(($('#videoTransition')?.value||'fade')==='fade'){ const nextBase=await loadBase(pos+1); await fadeBetween(base,nextBase,canvas,context,signal,requestFrame); releaseCanvas(base); currentBase=nextBase; }
-              else { await exportWait(45,signal); releaseCanvas(base); currentBase=await loadBase(pos+1); }
+              if(transition>0){
+                currentBase=await loadBase(pos+1);
+                try { await fadeBetween(base,currentBase,canvas,context,signal,requestFrame,transition); }
+                finally { releaseCanvas(base); }
+              }else{
+                releaseCanvas(base);
+                currentBase=await loadBase(pos+1);
+              }
             } else { await exportWait(180,signal); requestFrame(); try{recorder.requestData?.();}catch{} await exportWait(70,signal); releaseCanvas(base); currentBase=null; }
           }
         } finally {
@@ -3711,6 +3760,7 @@
       $('#subtitlePreview').addEventListener('toggle',updateSubtitlePreview); $('#subtitlePreviewFormat').addEventListener('change',updateSubtitlePreview);
       $('#exportScriptTxtButton').addEventListener('click',exportScriptTxt); $('#exportSrtButton').addEventListener('click',()=>exportSubtitles('SRT')); $('#exportVttButton').addEventListener('click',()=>exportSubtitles('VTT'));
       $('#chooseBgmButton').addEventListener('click',()=>$('#bgmInput').click()); $('#bgmInput').addEventListener('change',()=>{ const file=$('#bgmInput').files?.[0]||null; $('#bgmInput').value=''; if(!file)return; if(file.size>100*1024*1024){showToast(t('bgmTooLarge'));return;} state.bgmFile=file;state.bgmName=file.name;$('#bgmFileName').textContent=file.name;$('#clearBgmButton').hidden=false;markVideoResultStale(); }); $('#clearBgmButton').addEventListener('click',()=>{state.bgmFile=null;state.bgmName='';$('#bgmFileName').textContent=t('bgmNone');$('#clearBgmButton').hidden=true;markVideoResultStale();});
+      $('#videoResultPreview').addEventListener('durationchange',updateVideoResultDuration);
       $('#createVideoButton').addEventListener('click',createVideo); $('#cancelVideoButton').addEventListener('click',cancelVideo); $('#saveVideoButton').addEventListener('click',saveVideo);
       window.visualViewport?.addEventListener('resize',updateVirtualKeyboardState); window.visualViewport?.addEventListener('scroll',updateVirtualKeyboardState);
       if('speechSynthesis' in window){ speechSynthesis.addEventListener?.('voiceschanged',()=>refreshVoices(true)); setTimeout(()=>refreshVoices(false),0); setTimeout(()=>refreshVoices(true),250); setTimeout(()=>refreshVoices(true),1000); } else renderVoiceOptions('');

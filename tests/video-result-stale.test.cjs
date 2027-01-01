@@ -38,10 +38,10 @@ function harness() {
     formatClock: String, bytesLabel: String, t: key => key,
     updateMobileResolutionWarning() {}, updateVideoExportState() {}, scheduleProjectStatus() {}, showToast() {}, setTimeout() {}
   });
-  vm.runInContext(['updateVideoResultStaleNotice', 'markVideoResultStale', 'clearVideoResult', 'replaceVideoResult', 'safeOutputBase', 'saveVideo'].map(extract).join('\n'), ctx);
+  vm.runInContext(['updateVideoResultStaleNotice', 'markVideoResultStale', 'clearVideoResult', 'updateVideoResultDuration', 'replaceVideoResult', 'safeOutputBase', 'saveVideo'].map(extract).join('\n'), ctx);
   const eventLines = source.split('\n').filter(line =>
     line.startsWith("      $('#") && line.includes('.addEventListener(') &&
-    ['#videoOutputName', '#videoTransition'].some(id => line.includes(`$('${id}')`)));
+    ['#videoOutputName', '#videoTransition', '#videoResultPreview'].some(id => line.includes(`$('${id}')`)));
   vm.runInContext(eventLines.join('\n'), ctx);
   return {ctx, $, created, revoked, downloads};
 }
@@ -224,4 +224,27 @@ test('renaming and saving a fresh output preserves freshness and the exact resul
   assert.equal(h.$('#videoResultStale').hidden, true);
   assert.equal(h.created.at(-1).blob, blob);
   assert.deepEqual(h.downloads, [{href: h.created.at(-1).url, filename: 'Reviewed output.mp4'}]);
+});
+
+test('only a finite duration from the current MP4 replaces the estimated result length', () => {
+  const h = harness(), preview = h.$('#videoResultPreview');
+  complete(h);
+  preview.currentSrc = preview.src;
+  complete(h, 'second video');
+  preview.duration = 9;
+  preview.handlers.durationchange();
+  assert.equal(h.ctx.state.videoResultDuration, 4, 'previous video ignored');
+  preview.currentSrc = preview.src;
+  for (const duration of [NaN, Infinity, 0]) {
+    preview.duration = duration;
+    preview.handlers.durationchange();
+    assert.equal(h.ctx.state.videoResultDuration, 4, 'estimate retained');
+  }
+  preview.duration = 4.6;
+  preview.handlers.durationchange();
+  assert.equal(h.ctx.state.videoResultDuration, 4.6);
+  assert.equal(h.$('#videoResultDuration').textContent, '4.6');
+  h.ctx.clearVideoResult();
+  preview.handlers.durationchange();
+  assert.equal(h.ctx.state.videoResultDuration, 0);
 });

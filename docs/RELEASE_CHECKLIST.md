@@ -81,6 +81,7 @@ Use this checklist for every Presentation Video Maker release. Version-specific 
 
 - Generate 720p H.264/AAC MP4.
 - Generate 1080p H.264/AAC MP4.
+- With three narrated slides and no padding, compare the video length estimate with the last SRT and VTT cue. Cut should add no gap and Fade should add 0.35 seconds per boundary on both export paths. Check the displayed result against the MP4 duration.
 - Test Fade, burned-in subtitles, and local BGM.
 - Confirm the last slide remains in the final video.
 - Confirm cancelling or failing a replacement export does not delete the previous successful MP4.

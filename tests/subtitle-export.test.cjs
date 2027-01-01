@@ -113,7 +113,7 @@ test('editing scripts, inclusion and both paddings refreshes an open preview thr
 test('recorded duration and transition changes refresh the open preview',()=>{
   const h=harness();h.ctx.state.slides=[scene(),scene({script:'Second.'})];open(h);
   h.ctx.commitSceneAudio(h.ctx.state.slides[0],new Blob(['synthetic']),{source:'file',duration:4});assert.match(preview(h),/00:00:04,000/);assert.match(preview(h),/00:00:04,350/);
-  h.$('#videoTransition').value='cut';h.$('#videoTransition').handlers.change();assert.match(preview(h),/00:00:04,045/);
+  h.$('#videoTransition').value='cut';h.$('#videoTransition').handlers.change();assert.match(preview(h),/00:00:04,000 --> 00:00:14,000/);
 });
 test('measured speech refreshes even when the selected scene changed while speech was playing',()=>{
   const h=harness();h.ctx.state.slides=[scene(),scene({script:'Second.'})];editControls(h,h.ctx.state.slides[0]);open(h);h.$('#previewVoiceButton').handlers.click();
@@ -137,10 +137,30 @@ test('language changes refresh cue count and keep complete large content',()=>{
   h.ctx.language='ja';h.ctx.applyLanguage();assert.equal(preview(h),h.ctx.serializeSubtitles(h.ctx.subtitleTimelineEntries()));assert.equal(h.$('#subtitlePreviewCount').textContent,h.ctx.format('subtitlePreviewCues',{count:h.ctx.subtitleTimelineEntries().length}));assert.notEqual(h.translations.en.subtitlePreviewCues,h.translations.ja.subtitlePreviewCues);
   for(const key of ['subtitlePreviewTitle','subtitlePreviewFormat','subtitlePreviewText','subtitlePreviewCues','subtitlePreviewNote','helpSubtitlePreviewTitle','helpSubtitlePreviewText']) for(const language of ['en','ja']) assert.ok(h.translations[language][key],`${language} ${key}`);
 });
-test('existing cue weighting and Cut timing stay unchanged',()=>{
-  const h=harness();h.ctx.state.slides=[scene({script:'A. This is a much longer sentence.'}),scene({script:'Second.'})];h.$('#videoTransition').value='cut';const cues=h.ctx.subtitleTimelineEntries();assert.equal(cues[0].end,5);assert.equal(cues[2].start,10.045);assert.equal(h.ctx.videoTransitionSeconds(),0);
+test('external cues keep equal weighting with no extra time for Cut',()=>{
+  const h=harness();h.ctx.state.slides=[scene({script:'A. This is a much longer sentence.'}),scene({script:'Second.'})];h.$('#videoTransition').value='cut';const cues=h.ctx.subtitleTimelineEntries();assert.equal(cues[0].end,5);assert.equal(cues[2].start,10);assert.equal(h.ctx.videoTransitionSeconds(),0);
 });
 test('narrow screens preserve the existing 16px textarea sizing for the preview',()=>{
   const mobile=source.slice(source.lastIndexOf('@media (max-width: 600px)'));
   assert.match(mobile,/[^{}]*#subtitlePreviewText[^{}]*\{\s*font-size:16px;/,'A mobile ID selector must override the desktop preview font shorthand');
 });
+
+for (const [mode, gap] of [['cut', 0], ['fade', .35]]) {
+  test(mode + ' aligns both subtitle formats with the estimate across three included slides', async () => {
+    const h = harness();
+    const audio = {recordingBlob: new Blob(['audio']), recordingNarrationDuration: 1.5};
+    h.ctx.state.slides = [scene(audio), scene({enabled: false}), scene(audio), scene(audio)];
+    h.$('#videoTransition').value = mode;
+    const entries = h.ctx.subtitleTimelineEntries();
+    assert.equal(entries.length, 3);
+    const expected = 4.5 + 2 * gap;
+    assert.equal(h.ctx.videoEstimatedSeconds(), expected);
+    assert.equal(entries[1].start, 1.5 + gap);
+    assert.equal(entries[2].end, expected);
+    for (const format of ['SRT', 'VTT']) {
+      h.ctx.exportSubtitles(format);
+      const end = h.ctx.formatSubtitleTime(expected, {vtt: format === 'VTT'});
+      assert.ok((await h.downloads.at(-1).blob.text()).includes('--> ' + end + '\n'));
+    }
+  });
+}
